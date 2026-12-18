@@ -7,6 +7,9 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: windows-latest
@@ -28,8 +31,16 @@ jobs:
 
       - run: npx tauri build --bundles nsis
 
-      - uses: actions/upload-artifact@v4
+      # L'installeur est publié dans une "release" GitHub nommée "Version de test",
+      # remplacée à chaque nouvelle construction.
+      - uses: softprops/action-gh-release@v2
         with:
-          name: TDMD-installeur-windows
-          path: src-tauri/target/release/bundle/nsis/*.exe
-          if-no-files-found: error
+          tag_name: test
+          name: Version de test
+          prerelease: true
+          make_latest: false
+          body: |
+            Installeur Windows construit automatiquement depuis le commit ${{ github.sha }}.
+            Télécharge le fichier .exe ci-dessous et lance-le.
+          files: src-tauri/target/release/bundle/nsis/*.exe
+          fail_on_unmatched_files: true
