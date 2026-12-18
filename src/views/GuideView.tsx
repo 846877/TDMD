@@ -90,9 +90,13 @@ export function GuideView({
                 <b>[{step.pos.x}, {step.pos.y}]</b>
                 {step.pos.zone && <small>{step.pos.zone}</small>}
               </div>
-              <button className={copied ? "copy done" : "copy"} onClick={copy}>
-                {copied ? <><IconCheck /> Copié</> : <><IconCopy /> /travel</>}
-              </button>
+              {step.pos.w ? (
+                <span className="no-travel" title="Cette zone est un monde à part : la commande /travel n'y mène pas.">zone à part<br />pas de /travel</span>
+              ) : (
+                <button className={copied ? "copy done" : "copy"} onClick={copy}>
+                  {copied ? <><IconCheck /> Copié</> : <><IconCopy /> /travel</>}
+                </button>
+              )}
             </div>
           ) : (
             <div className="where empty">Pas de position précise pour cette étape.</div>

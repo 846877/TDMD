@@ -77,6 +77,8 @@ const dist = (a: Position, b: Position) => Math.abs(a.x - b.x) + Math.abs(a.y - 
 
 function travelCost(from: Position | undefined, to: Position | undefined, zaaps: Zaap[]) {
   if (!from || !to) return 0;
+  // Changer de monde (temple, dimension…) : coût fixe, les zaaps ne servent pas.
+  if ((from.w ?? 0) !== (to.w ?? 0)) return 15;
   const walk = dist(from, to);
   let viaZaap = Infinity;
   for (const z of zaaps) viaZaap = Math.min(viaZaap, ZAAP_COST + dist(z, to));
@@ -263,7 +265,7 @@ export function mergeSteps(steps: GuideStep[]): GuideStep[] {
     const prev = merged[merged.length - 1];
     if (
       prev && st.questId !== undefined && prev.questId === st.questId && prev.pos && st.pos &&
-      prev.pos.x === st.pos.x && prev.pos.y === st.pos.y
+      prev.pos.x === st.pos.x && prev.pos.y === st.pos.y && prev.pos.w === st.pos.w
     ) {
       const lines = prev.lines ?? [prev.text];
       if (!lines.includes(st.text)) lines.push(st.text);

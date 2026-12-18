@@ -40,7 +40,9 @@ export function QuestDetail({
   const cat = data.questCategories[q.category]?.name;
 
   const Travel = ({ pos, k }: { pos?: Position; k: string }) =>
-    pos ? (
+    pos?.w ? (
+      <span className="pos-chip off" title="Zone à part : la commande /travel n'y mène pas.">[{pos.x},{pos.y}] · {pos.zone ?? "zone à part"}</span>
+    ) : pos ? (
       <button className={copied === k ? "pos-chip done" : "pos-chip"} title="Copier /travel"
         onClick={async () => (await copyTravel(pos)) && setCopied(k)}>
         {copied === k ? <IconCheck size={11} /> : <IconCopy size={11} />} [{pos.x},{pos.y}]

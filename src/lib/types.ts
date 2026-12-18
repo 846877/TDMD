@@ -1,6 +1,7 @@
 // ---- Données du jeu (produites par scripts/sync-data.mjs) ----
 
-export type Position = { x: number; y: number; zone?: string };
+/** w : monde à part (temple, dimension, instance…) où /travel ne mène pas. */
+export type Position = { x: number; y: number; zone?: string; w?: number };
 
 export type Objective = {
   /** Type DofusDB : 1 aller voir, 3 ramener, 6 vaincre, 9 retourner voir… */

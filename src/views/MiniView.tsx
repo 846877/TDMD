@@ -68,7 +68,9 @@ export function MiniView({
             {(step.lines ?? [step.text]).join(" · ")}
           </div>
           <div className="mini-actions">
-            {step.pos ? (
+            {step.pos?.w ? (
+              <span className="mini-pos none" title={`${step.pos.zone ?? "Zone à part"} : pas de /travel`}>{step.pos.zone ?? "zone à part"}</span>
+            ) : step.pos ? (
               <button className={copied ? "mini-pos done" : "mini-pos"} onClick={async () => setCopied(await copyTravel(step.pos))}
                 title="Copier /travel">
                 {copied ? <IconCheck size={13} /> : <IconCopy size={13} />} [{step.pos.x},{step.pos.y}]

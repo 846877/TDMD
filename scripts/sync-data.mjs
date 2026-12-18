@@ -166,9 +166,17 @@ async function main() {
       .replace(/\{([^{}]+)\}/g, "$1");
 
   const pos = (mapId, coords) => {
-    if (coords) return { x: coords.x, y: coords.y };
     const m = maps[mapId];
-    return m ? { x: m.x, y: m.y, zone: subAreas[m.subArea] } : undefined;
+    if (coords) {
+      const c = { x: coords.x, y: coords.y };
+      if (m && m.world != null && ![1, 2, -1].includes(m.world)) c.w = m.world;
+      return c;
+    }
+    // w : monde à part (temple, dimension, instance…) où /travel ne mène pas. Absent = Monde des Douze, Incarnam ou intérieur.
+    if (!m) return undefined;
+    const p = { x: m.x, y: m.y, zone: subAreas[m.subArea] };
+    if (m.world != null && ![1, 2, -1].includes(m.world)) p.w = m.world;
+    return p;
   };
 
   // 6. Format compact pour l'add-on
