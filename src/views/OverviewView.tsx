@@ -101,6 +101,8 @@ export function OverviewView({
   const [hideDone, setHideDone] = useState(false);
   const [openPre, setOpenPre] = useState<Set<number>>(new Set());
   const [closed, setClosed] = useState<Set<string>>(new Set());
+  const [confirmAll, setConfirmAll] = useState(false);
+  const [lastBulk, setLastBulk] = useState<{ key: string; step: number; done: boolean }[] | null>(null);
   const visible = (qs: number[]) => (hideDone ? qs.filter((q) => !isDone(q)) : qs);
   const sortTodoFirst = (qs: number[]) => [...qs].sort((a, b) => Number(isDone(a)) - Number(isDone(b)));
 
@@ -137,6 +139,18 @@ export function OverviewView({
     );
   };
 
+  // Succès sans quête cochés à la main (combat, donjon…).
+  const manualKeys = layout.steps.filter((st) => st.kind === "succès" && st.quests.length === 0).map((st) => `achdone:${st.key.slice(1)}`);
+  const markAll = () => {
+    const changes = [
+      ...route.quests.map((q) => ({ key: `quest:${q}`, step: questTotal(data, q), done: true })),
+      ...route.extras.map((e) => ({ key: e.key, step: 1, done: true })),
+      ...manualKeys.map((k) => ({ key: k, step: 1, done: true })),
+    ];
+    setLastBulk(progressStore.setMany(changes));
+    setConfirmAll(false);
+  };
+
   return (
     <div className="tab overview">
       <header className="ov-head">
@@ -156,6 +170,24 @@ export function OverviewView({
       <button className="cta" onClick={follow}>
         <IconPlay /> {active ? "Reprendre le guide" : pct > 0 ? "Continuer ce guide" : "Commencer le guide"}
       </button>
+      {pct < 100 && !confirmAll && (
+        <button className="ghost own-it" onClick={() => setConfirmAll(true)}>
+          <IconCheck size={13} /> {dofusFor(data, target) ? "J'ai déjà ce Dofus" : `J'ai déjà fini ce ${kindLabel}`}
+        </button>
+      )}
+      {confirmAll && (
+        <div className="own-confirm">
+          <span>Tout cocher d'un coup ({route.quests.length} quêtes{manualKeys.length + route.extras.length ? `, ${manualKeys.length + route.extras.length} objectifs` : ""}) ?</span>
+          <button className="primary" onClick={markAll}>Oui, tout cocher</button>
+          <button className="ghost" onClick={() => setConfirmAll(false)}>Non</button>
+        </div>
+      )}
+      {lastBulk && (
+        <div className="own-confirm done">
+          <span><IconCheck size={13} /> {target.title} marqué comme fait.</span>
+          <button className="ghost" onClick={() => { progressStore.setMany(lastBulk); setLastBulk(null); }}>Annuler</button>
+        </div>
+      )}
       <p className="hint">Coche ce que tu as déjà fait dans le jeu : le guide le sautera automatiquement.</p>
 
       <label className="hide-done">

@@ -413,3 +413,41 @@ button.small:disabled { opacity: .5; }
 .version-bar .msg { color: var(--gold); }
 .g-char-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 12px 8px; }
 .g-char-actions .warn { font-size: 12px; color: #ff8a8a; }
+
+/* « J'ai déjà ce Dofus » */
+.own-it { display: inline-flex; align-items: center; gap: 6px; margin: 8px 0 0; font-size: 13px; border: 1px dashed var(--line); padding: 6px 12px; border-radius: 6px; }
+.own-it:hover { border-style: solid; }
+.own-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 0; padding: 8px 10px; border: 1px solid var(--green); border-radius: 6px; background: rgba(57, 255, 136, 0.06); font-size: 13px; }
+.own-confirm span { flex: 1 1 100%; display: inline-flex; align-items: center; gap: 6px; }
+.own-confirm.done { border-color: rgba(57, 255, 136, 0.4); }
+.own-confirm button { padding: 5px 10px; border-radius: 6px; border: 1px solid var(--line); background: var(--card); font-size: 12px; }
+.own-confirm .primary { color: var(--gold); border-color: var(--gold); background: #39ff8814; }
+
+/* Métiers */
+.job-group { display: flex; flex-direction: column; gap: 8px; }
+.job-img { width: 48px; height: 48px; object-fit: contain; border-radius: 8px; filter: drop-shadow(0 4px 8px #000c); }
+.job-img.big { width: 48px; height: 48px; }
+.dofus.job.is-done { border-color: #39ff8866; }
+.mini-bar { width: 80%; height: 3px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.mini-bar div { height: 100%; background: var(--green); box-shadow: 0 0 6px var(--green); }
+.job-level { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-family: var(--mono); font-size: 12px; color: var(--muted); }
+.job-level span { margin-right: auto; text-transform: uppercase; letter-spacing: 1px; }
+.job-level button { padding: 6px 9px; font-family: var(--mono); font-size: 12px; border-radius: 6px; }
+.job-level input { width: 64px; padding: 6px; text-align: center; font-family: var(--mono); font-size: 15px; font-weight: 800; color: var(--gold); background: var(--bg2); border: 1px solid var(--gold); border-radius: 6px; }
+.job-note { margin: 0; padding: 10px 12px; border: 1px dashed var(--line); border-radius: 6px; font-size: 13px; color: var(--muted); }
+.job-now { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--green); border-radius: 6px; background: #39ff880f; box-shadow: 0 0 14px #39ff881a; }
+.job-now img, .job-res img { width: 34px; height: 34px; object-fit: contain; }
+.job-tier { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); }
+.job-tier.is-now { border-color: var(--gold); box-shadow: 0 0 14px #39ff8826; }
+.job-tier.is-past { opacity: .55; }
+.job-tier-head { display: flex; align-items: center; gap: 8px; font-family: var(--mono); font-size: 13px; color: var(--gold); }
+.job-recipe { display: flex; flex-direction: column; gap: 4px; padding-left: 8px; border-left: 2px solid var(--line); }
+.job-recipe-name { font-size: 13px; font-weight: 700; }
+.job-recipe-name small { color: var(--muted); font-family: var(--mono); font-weight: 400; font-size: 11px; }
+.job-ings { display: flex; flex-wrap: wrap; gap: 4px; }
+.ing { font-size: 11px; padding: 2px 7px; border-radius: 99px; background: var(--bg2); border: 1px solid var(--line); color: var(--ink); }
+.ing.harvest { border-color: #39ff8855; color: var(--green); }
+.job-res.is-locked { opacity: .45; cursor: default; }
+.job-res { cursor: default; }
+.job-res strong small { color: var(--muted); font-family: var(--mono); font-weight: 400; font-size: 11px; }
+.job-spots { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }

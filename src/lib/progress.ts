@@ -113,6 +113,21 @@ export const progressStore = {
   setExtraDone(key: string, done: boolean) {
     update((p) => withValue(p, key, done ? 1 : 0, done));
   },
+  /** Niveau d'un métier (saisi par le joueur). */
+  jobLevel(id: number) {
+    return this.profile().progress[`job:${id}`]?.step ?? 1;
+  },
+  setJobLevel(id: number, level: number) {
+    const l = Math.max(1, Math.min(200, Math.round(level) || 1));
+    update((p) => withValue(p, `job:${id}`, l, l >= 200));
+  },
+  /** Applique plusieurs changements d'un coup et renvoie les valeurs d'avant (pour annuler). */
+  setMany(changes: { key: string; step: number; done: boolean }[]) {
+    const before = this.profile().progress;
+    const prev = changes.map((c) => ({ key: c.key, ...(before[c.key] ?? NOT_STARTED) }));
+    update((p) => changes.reduce((acc, c) => withValue(acc, c.key, c.step, c.done), p));
+    return prev;
+  },
 
   /** Valide une étape de guide : avance les quêtes concernées et mémorise de quoi annuler. */
   advance(guideId: string, changes: { key: string; step: number; done: boolean }[], pos?: Position) {
