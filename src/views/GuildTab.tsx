@@ -134,7 +134,7 @@ function AuthForm() {
         </label>
         <label>
           <span className="label">Mot de passe</span>
-          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} minLength={6} required
+          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} minLength={8} required
             autoComplete={mode === "up" ? "new-password" : "current-password"} />
         </label>
         {err && <p className="g-alert">{err}</p>}

@@ -34,7 +34,7 @@ export function frError(e: unknown): string {
   const m = (e as { message?: string })?.message ?? String(e);
   if (/Invalid login credentials/i.test(m)) return "E-mail ou mot de passe incorrect.";
   if (/already registered|already exists/i.test(m)) return "Un compte existe déjà avec cet e-mail.";
-  if (/Password should be at least/i.test(m)) return "Le mot de passe doit faire au moins 6 caractères.";
+  if (/Password should be at least/i.test(m)) return "Le mot de passe doit faire au moins 8 caractères.";
   if (/Email not confirmed/i.test(m)) return "E-mail pas encore confirmé (l'admin doit désactiver la confirmation d'e-mail dans Supabase).";
   if (/rate limit/i.test(m)) return "Trop de tentatives, réessaie dans quelques minutes.";
   if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return "Serveur injoignable. Vérifie ta connexion internet.";
