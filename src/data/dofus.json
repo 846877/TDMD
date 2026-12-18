@@ -1,0 +1,299 @@
+[
+ {
+  "id": 694,
+  "name": "Dofus Pourpre",
+  "level": 110,
+  "fromQuests": [],
+  "fromAchievements": [
+   1101
+  ]
+ },
+ {
+  "id": 737,
+  "name": "Dofus Émeraude",
+  "level": 100,
+  "fromQuests": [],
+  "fromAchievements": [
+   1048
+  ]
+ },
+ {
+  "id": 739,
+  "name": "Dofus Turquoise",
+  "level": 160,
+  "fromQuests": [],
+  "fromAchievements": [
+   1385
+  ]
+ },
+ {
+  "id": 972,
+  "name": "Dofus Cawotte",
+  "level": 60,
+  "fromQuests": [],
+  "fromAchievements": [
+   992
+  ]
+ },
+ {
+  "id": 6980,
+  "name": "Dofus Vulbis",
+  "level": 180,
+  "fromQuests": [],
+  "fromAchievements": [
+   2198
+  ]
+ },
+ {
+  "id": 7043,
+  "name": "Dofus des Glaces",
+  "level": 180,
+  "fromQuests": [],
+  "fromAchievements": [
+   922
+  ]
+ },
+ {
+  "id": 7112,
+  "name": "Dofus Tacheté",
+  "level": 180,
+  "fromQuests": [],
+  "fromAchievements": [
+   3082
+  ]
+ },
+ {
+  "id": 7113,
+  "name": "Dofawa",
+  "level": 6,
+  "fromQuests": [
+   1959
+  ],
+  "fromAchievements": []
+ },
+ {
+  "id": 7114,
+  "name": "Dofus Ébène",
+  "level": 180,
+  "fromQuests": [],
+  "fromAchievements": [
+   1704
+  ]
+ },
+ {
+  "id": 7115,
+  "name": "Dofus Ivoire",
+  "level": 180,
+  "fromQuests": [],
+  "fromAchievements": [
+   1622
+  ]
+ },
+ {
+  "id": 7754,
+  "name": "Dofus Ocre",
+  "level": 160,
+  "fromQuests": [],
+  "fromAchievements": []
+ },
+ {
+  "id": 8072,
+  "name": "Dofus Kaliptus",
+  "level": 100,
+  "fromQuests": [],
+  "fromAchievements": []
+ },
+ {
+  "id": 8698,
+  "name": "Dofus Nébuleux",
+  "level": 180,
+  "fromQuests": [],
+  "fromAchievements": [
+   1188
+  ]
+ },
+ {
+  "id": 10907,
+  "name": "Dokille",
+  "level": 80,
+  "fromQuests": [],
+  "fromAchievements": [
+   980
+  ]
+ },
+ {
+  "id": 13344,
+  "name": "Dolmanax",
+  "level": 100,
+  "fromQuests": [],
+  "fromAchievements": [
+   568
+  ]
+ },
+ {
+  "id": 15235,
+  "name": "Dotruche",
+  "level": 110,
+  "fromQuests": [
+   1517
+  ],
+  "fromAchievements": []
+ },
+ {
+  "id": 16061,
+  "name": "Dofus des Veilleurs",
+  "level": 100,
+  "fromQuests": [],
+  "fromAchievements": [
+   1187
+  ]
+ },
+ {
+  "id": 17078,
+  "name": "Dokoko",
+  "level": 80,
+  "fromQuests": [],
+  "fromAchievements": [
+   1397
+  ]
+ },
+ {
+  "id": 18043,
+  "name": "Dofus Abyssal",
+  "level": 180,
+  "fromQuests": [],
+  "fromAchievements": [
+   1498
+  ]
+ },
+ {
+  "id": 19398,
+  "name": "Dofus Forgelave",
+  "level": 180,
+  "fromQuests": [],
+  "fromAchievements": [
+   1656
+  ]
+ },
+ {
+  "id": 19629,
+  "name": "Dofus Argenté",
+  "level": 20,
+  "fromQuests": [],
+  "fromAchievements": [
+   1679
+  ]
+ },
+ {
+  "id": 20286,
+  "name": "Dofus Argenté Scintillant",
+  "level": 180,
+  "fromQuests": [
+   2051
+  ],
+  "fromAchievements": []
+ },
+ {
+  "id": 20833,
+  "name": "Dofus Cacao",
+  "level": 50,
+  "fromQuests": [],
+  "fromAchievements": []
+ },
+ {
+  "id": 20987,
+  "name": "Dofus Cacao",
+  "level": 50,
+  "fromQuests": [],
+  "fromAchievements": []
+ },
+ {
+  "id": 21186,
+  "name": "Dofus Vulbis",
+  "level": 100,
+  "fromQuests": [],
+  "fromAchievements": []
+ },
+ {
+  "id": 23237,
+  "name": "Domakuro",
+  "level": 120,
+  "fromQuests": [],
+  "fromAchievements": [
+   3034
+  ]
+ },
+ {
+  "id": 23408,
+  "name": "Dorigami",
+  "level": 150,
+  "fromQuests": [],
+  "fromAchievements": [
+   3078
+  ]
+ },
+ {
+  "id": 26066,
+  "name": "Dofus du Cauchemar",
+  "level": 180,
+  "fromQuests": [],
+  "fromAchievements": [
+   5162
+  ]
+ },
+ {
+  "id": 27803,
+  "name": "Dom de Pin",
+  "level": 180,
+  "fromQuests": [],
+  "fromAchievements": []
+ },
+ {
+  "id": 29134,
+  "name": "Dofus Sylvestre",
+  "level": 180,
+  "fromQuests": [],
+  "fromAchievements": []
+ },
+ {
+  "id": 29135,
+  "name": "Dofus Verdoyant",
+  "level": 180,
+  "fromQuests": [],
+  "fromAchievements": []
+ },
+ {
+  "id": 29136,
+  "name": "Dofus Sylvestre",
+  "level": 180,
+  "fromQuests": [],
+  "fromAchievements": [
+   7761
+  ]
+ },
+ {
+  "id": 30356,
+  "name": "Jyfus",
+  "level": 20,
+  "fromQuests": [],
+  "fromAchievements": []
+ },
+ {
+  "id": 31794,
+  "name": "Dofoozbz",
+  "level": 170,
+  "fromQuests": [],
+  "fromAchievements": [
+   8855
+  ]
+ },
+ {
+  "id": 34577,
+  "name": "Dofus de la Source",
+  "level": 40,
+  "fromQuests": [],
+  "fromAchievements": [
+   9104
+  ]
+ }
+]

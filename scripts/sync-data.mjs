@@ -35,10 +35,26 @@ async function get(path, params = {}) {
 async function getAll(path, params = {}, label = path) {
   const out = [];
   for (let skip = 0; ; skip += PAGE) {
-    const page = await get(path, { ...params, $limit: PAGE, $skip: skip });
+    let page;
+    try {
+      page = await get(path, { ...params, $limit: PAGE, $skip: skip });
+    } catch {
+      // Une page en erreur : on la reprend élément par élément et on saute ceux qui plantent.
+      page = { data: [], total: Infinity };
+      for (let i = skip; i < skip + PAGE; i++) {
+        try {
+          const one = await get(path, { ...params, $limit: 1, $skip: i });
+          page.total = one.total;
+          page.data.push(...one.data);
+          if (i + 1 >= one.total) break;
+        } catch {
+          console.warn(`\n${label} : élément n°${i} illisible côté DofusDB, ignoré`);
+        }
+      }
+    }
     out.push(...page.data);
     process.stdout.write(`\r${label} : ${out.length}/${page.total}   `);
-    if (out.length >= page.total || page.data.length === 0) break;
+    if (skip + PAGE >= page.total) break;
   }
   process.stdout.write("\n");
   return out;
@@ -63,6 +79,32 @@ async function getByIds(path, ids, select, label = path) {
 }
 
 const fr = (t) => (t && (t.fr ?? t.en)) || "";
+
+/** Quêtes exigées "terminées" (Qf=123) dans un critère, hors alternatives (|). */
+function questsInCriterion(c) {
+  if (!c) return [];
+  const out = [];
+  // On ignore les groupes entre parenthèses contenant un "ou" : ce sont des alternatives.
+  const flat = c.replace(/\([^()]*\|[^()]*\)/g, "");
+  if (flat.includes("|")) return [];
+  for (const m of flat.matchAll(/Qf=(\d+)/g)) out.push(Number(m[1]));
+  return out;
+}
+
+/** Objets donnés en récompense : [{ id, name, qty }]. */
+function rewardItems(rewards) {
+  const out = new Map();
+  for (const r of rewards) {
+    const ids = r.itemsReward ?? [];
+    ids.forEach((entry, i) => {
+      const id = Array.isArray(entry) ? entry[0] : entry;
+      const qty = Array.isArray(entry) ? entry[1] : (r.itemsQuantityReward?.[i] ?? 1);
+      const item = (r.items ?? []).find((it) => it.id === id);
+      out.set(id, { id, name: fr(item?.name) || `Objet ${id}`, qty, type: item?.typeId });
+    });
+  }
+  return [...out.values()];
+}
 
 async function main() {
   await mkdir(OUT, { recursive: true });
@@ -141,11 +183,12 @@ async function main() {
       repeatType: q.repeatType,
       dungeon: q.isDungeonQuest,
       event: q.isEvent,
-      needQuests: q.need?.quests ?? [],
+      needQuests: [...new Set([...(q.need?.quests ?? []), ...questsInCriterion(q.startCriterion)])],
       needAchievements: q.need?.achievements ?? [],
       start: start
         ? { npc: names.npc[start.npcId], pos: pos(start.mapId) }
         : undefined,
+      rewards: rewardItems((q.steps ?? []).flatMap((s) => s.rewards ?? [])),
       steps: (q.steps ?? []).map((s) => ({
         name: fr(s.name),
         description: fr(s.description),
@@ -161,11 +204,57 @@ async function main() {
 
   const cats = Object.fromEntries(categories.map((c) => [c.id, { name: fr(c.name), order: c.order }]));
 
+
+  // 7. Succès et leurs objectifs (Qf=quête terminée, OA=succès obtenu)
+  const achCats = await getAll("/achievement-categories", {}, "Catégories de succès");
+  const rawAch = await getAll("/achievements", {}, "Succès");
+  const rawAchObj = await getAll("/achievement-objectives", {}, "Objectifs de succès");
+  const objById = new Map(rawAchObj.map((o) => [o.id, o]));
+  const achievements = rawAch.map((a) => ({
+    id: a.id,
+    name: fr(a.name),
+    description: fr(a.description).replace(/\[(\w+),(\d+)\]/g, "$1 $2"),
+    category: a.categoryId,
+    level: a.level,
+    points: a.points,
+    objectives: (a.objectiveIds ?? []).map((id) => {
+      const o = objById.get(id);
+      const crit = o?.criterion ?? "";
+      const quest = /^\(?Qf=(\d+)\)?$/.exec(crit);
+      const sub = /^\(?OA=(\d+)\)?$/.exec(crit);
+      return {
+        name: fr(o?.name),
+        ...(quest ? { quest: Number(quest[1]) } : {}),
+        ...(sub ? { achievement: Number(sub[1]) } : {}),
+      };
+    }),
+    rewards: rewardItems(a.rewards ?? []),
+  }));
+  const achCategories = Object.fromEntries(
+    achCats.map((c) => [c.id, { name: fr(c.name), parent: c.parentId, order: c.order }]),
+  );
+
+  // 8. Dofus : qui les donne (quête ou succès)
+  const dofusItems = await getAll("/items", { typeId: 23, "$select[]": ["id", "name", "level"] }, "Dofus");
+  const dofus = dofusItems.map((d) => ({
+    id: d.id,
+    name: fr(d.name),
+    level: d.level,
+    fromQuests: quests.filter((q) => q.rewards.some((r) => r.id === d.id)).map((q) => q.id),
+    fromAchievements: achievements.filter((a) => a.rewards.some((r) => r.id === d.id)).map((a) => a.id),
+  }));
+  await writeFile(new URL("achievements.json", OUT), JSON.stringify(achievements));
+  await writeFile(new URL("achievement-categories.json", OUT), JSON.stringify(achCategories));
+  await writeFile(new URL("dofus.json", OUT), JSON.stringify(dofus, null, 1));
   await writeFile(new URL("quests.json", OUT), JSON.stringify(quests));
   await writeFile(new URL("quest-categories.json", OUT), JSON.stringify(cats));
   await writeFile(
     new URL("meta.json", OUT),
-    JSON.stringify({ source: API, syncedAt: new Date().toISOString(), quests: quests.length }, null, 2),
+    JSON.stringify(
+      { source: API, syncedAt: new Date().toISOString(), quests: quests.length, achievements: achievements.length },
+      null,
+      2,
+    ),
   );
   console.log(`Terminé : ${quests.length} quêtes écrites dans src/data/`);
 }
