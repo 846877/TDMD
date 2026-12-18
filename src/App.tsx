@@ -7,6 +7,7 @@ import { DofusTab } from "./views/DofusTab";
 import { GuideView } from "./views/GuideView";
 import { JobsTab } from "./views/JobsTab";
 import { QuestsTab } from "./views/QuestsTab";
+import "@fontsource-variable/jetbrains-mono";
 import "@fontsource-variable/nunito";
 import "./App.css";
 
@@ -75,8 +76,8 @@ export default function App() {
     <div className="app">
       <header className="top">
         <div className="brand">
-          <span className="logo">T</span>
-          <span>TDMD</span>
+          <span className="logo">&gt;_</span>
+          <span>TDMD<span className="cursor">_</span></span>
         </div>
         <span className="profile">{profile.name}</span>
       </header>
@@ -98,7 +99,7 @@ export default function App() {
 
       <main className="content">
         {!data ? (
-          <div className="loading"><div className="spinner" />Chargement des données du jeu…</div>
+          <div className="loading"><div className="spinner" />chargement des données du jeu…</div>
         ) : ui.tab === "current" ? (
           guide ? (
             <GuideView guide={guide} />

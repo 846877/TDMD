@@ -235,7 +235,15 @@ async function main() {
   );
 
   // 8. Dofus : qui les donne (quête ou succès)
-  const dofusItems = await getAll("/items", { typeId: 23, "$select[]": ["id", "name", "level"] }, "Dofus");
+  const dofusItems = await getAll("/items", { typeId: 23, "$select[]": ["id", "name", "level", "iconId"] }, "Dofus");
+  // Images des Dofus, enregistrées dans public/dofus/ pour fonctionner hors ligne.
+  const IMG = new URL("../public/dofus/", import.meta.url);
+  await mkdir(IMG, { recursive: true });
+  for (const d of dofusItems) {
+    const res = await fetch(`${API}/img/items/${d.iconId}.png`);
+    if (res.ok) await writeFile(new URL(`${d.id}.png`, IMG), Buffer.from(await res.arrayBuffer()));
+    else console.warn(`Image du ${fr(d.name)} introuvable`);
+  }
   const dofus = dofusItems.map((d) => ({
     id: d.id,
     name: fr(d.name),

@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { DofusEgg, dofusColor, IconRoute } from "../components/Icons";
 import type { AllData, GuideTarget } from "../lib/guides";
 import { collect } from "../lib/route";
@@ -36,7 +36,7 @@ export function DofusTab({ data, open }: { data: AllData; open: (t: GuideTarget)
       <div className="dofus-grid">
         {list.map((d) => (
           <button key={d.id} className="dofus" disabled={!d.target} onClick={() => d.target && open(d.target)}>
-            <DofusEgg color={dofusColor(d.name)} size={34} />
+            <DofusImage id={d.id} name={d.name} />
             <strong>{d.name}</strong>
             <small>Niv. {d.level}</small>
             {d.target ? (
@@ -49,4 +49,11 @@ export function DofusTab({ data, open }: { data: AllData; open: (t: GuideTarget)
       </div>
     </div>
   );
+}
+
+/** Image officielle du Dofus (téléchargée par le script de données), œuf dessiné en secours. */
+function DofusImage({ id, name }: { id: number; name: string }) {
+  const [failed, setFailed] = useState(false);
+  if (failed) return <DofusEgg color={dofusColor(name)} size={40} />;
+  return <img className="dofus-img" src={`./dofus/${id}.png`} alt="" loading="lazy" onError={() => setFailed(true)} />;
 }
