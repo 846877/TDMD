@@ -23,3 +23,8 @@ dist-ssr
 *.sln
 *.sw?
 .preview
+
+# sorties de tsc -b
+*.tsbuildinfo
+vite.config.d.ts
+vite.config.js
