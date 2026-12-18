@@ -1,0 +1,49 @@
+import { useMemo, useSyncExternalStore } from "react";
+import { questTotal, type AllData } from "./guides";
+import { progressStore } from "./progress";
+import { buildRoute } from "./route";
+
+/** Tout ce qu'il faut pour faire avancer un guide suivi (vue normale et mode mini). */
+export function useGuide(data: AllData, guideId: string | null) {
+  const profile = useSyncExternalStore(progressStore.subscribe, () => progressStore.profile());
+  const active = profile.active.find((a) => a.id === guideId);
+
+  // Recalculé à chaque validation, à partir de l'état réel des quêtes.
+  const route = useMemo(
+    () => (active ? buildRoute(active.target, data, progressStore.reader(), active.lastPos) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [active?.target, data, profile.progress],
+  );
+  const step = route?.steps[0];
+  const reader = progressStore.reader();
+
+  const validate = () => {
+    if (!step || !guideId) return;
+    if (step.extraKey) {
+      progressStore.advance(guideId, [{ key: step.extraKey, step: 1, done: true }], step.pos);
+    } else if (step.questId !== undefined) {
+      const total = questTotal(data, step.questId);
+      const n = Math.min(reader.questDone(step.questId) + (step.advance ?? 1), total);
+      progressStore.advance(guideId, [{ key: `quest:${step.questId}`, step: n, done: n >= total }], step.pos);
+    }
+  };
+  const back = () => guideId && progressStore.undo(guideId);
+
+  const q = step?.questId !== undefined ? data.quests.get(step.questId) : undefined;
+  const qTotal = q ? questTotal(data, q.id) : 0;
+  const qDone = q ? Math.min(reader.questDone(q.id), qTotal) : 0;
+  const pct = route?.totalActions ? Math.round((route.doneActions / route.totalActions) * 100) : 0;
+
+  return { active, route, step, validate, back, q, qTotal, qDone, pct, canUndo: (active?.undo.length ?? 0) > 0 };
+}
+
+/** Copie la commande /travel dans le presse-papiers. */
+export async function copyTravel(pos?: { x: number; y: number }) {
+  if (!pos) return false;
+  try {
+    await navigator.clipboard.writeText(`/travel ${pos.x},${pos.y}`);
+    return true;
+  } catch {
+    return false;
+  }
+}

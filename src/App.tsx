@@ -1,5 +1,5 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
-import { IconEgg, IconHammer, IconPlay, IconScroll, IconTrophy } from "./components/Icons";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { IconEgg, IconHammer, IconMinimize, IconPlay, IconScroll, IconTrophy } from "./components/Icons";
 import { loadData, type AllData } from "./lib/guides";
 import { progressStore } from "./lib/progress";
 import { routeId, type RouteTarget } from "./lib/route";
@@ -8,6 +8,9 @@ import { ActiveList } from "./views/ActiveList";
 import { DofusTab } from "./views/DofusTab";
 import { GuideView } from "./views/GuideView";
 import { JobsTab } from "./views/JobsTab";
+import { MiniView } from "./views/MiniView";
+import { ProfileMenu } from "./components/ProfileMenu";
+import { applyWindowMode, rememberWindow } from "./lib/window";
 import { OverviewView } from "./views/OverviewView";
 import { QuestsTab } from "./views/QuestsTab";
 import "@fontsource-variable/jetbrains-mono";
@@ -31,6 +34,8 @@ type Ui = {
   guide: string | null;
   /** Vue d'ensemble ouverte par-dessus l'onglet courant. */
   overview: RouteTarget | null;
+  /** Mode mini : petite fenêtre dans un coin de l'écran. */
+  mini?: boolean;
 };
 const UI_KEY = "guide-dofus:ui:v2";
 function loadUi(): Ui {
@@ -45,11 +50,39 @@ function loadUi(): Ui {
 export default function App() {
   const [ui, setUi] = useState<Ui>(loadUi);
   const [data, setData] = useState<AllData | null>(null);
+  // Revient en haut de la page quand on change d'écran.
+  const contentRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    contentRef.current?.scrollTo(0, 0);
+  }, [ui.tab, ui.guide, ui.overview]);
   const profile = useSyncExternalStore(progressStore.subscribe, () => progressStore.profile());
 
   useEffect(() => {
     loadData().then(setData);
   }, []);
+
+  // Mode mini : on applique la taille et la position de la fenêtre au démarrage et à chaque bascule.
+  const mode = ui.mini ? "mini" : "normal";
+  useEffect(() => {
+    document.documentElement.classList.toggle("is-mini", !!ui.mini);
+  }, [ui.mini]);
+  useEffect(() => {
+    applyWindowMode(mode).catch(() => {});
+    // Garde la position de la fenêtre à jour (si on la déplace) et à la fermeture.
+    const t = setInterval(() => rememberWindow(mode), 5000);
+    const save = () => rememberWindow(mode);
+    window.addEventListener("beforeunload", save);
+    return () => {
+      clearInterval(t);
+      window.removeEventListener("beforeunload", save);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const toggleMini = async () => {
+    const next = ui.mini ? "normal" : "mini";
+    await applyWindowMode(next, mode).catch(() => {});
+    setUi({ ...ui, mini: !ui.mini, overview: null, tab: ui.mini ? ui.tab : "current" });
+  };
   useEffect(() => {
     try {
       localStorage.setItem(UI_KEY, JSON.stringify(ui));
@@ -58,7 +91,7 @@ export default function App() {
     }
   }, [ui]);
 
-  const openGuide = (id: string) => setUi({ tab: "current", guide: id, overview: null });
+  const openGuide = (id: string) => setUi({ ...ui, tab: "current", guide: id, overview: null });
   const follow = (t: RouteTarget) => {
     const id = routeId(t);
     progressStore.addActive(id, t);
@@ -67,6 +100,14 @@ export default function App() {
   const showOverview = (t: RouteTarget) => setUi({ ...ui, overview: t });
   const activeCount = profile.active.length;
   const guideExists = ui.guide && profile.active.some((a) => a.id === ui.guide);
+
+  if (ui.mini) {
+    return data ? (
+      <MiniView data={data} guideId={ui.guide} setGuide={(id) => setUi({ ...ui, guide: id })} onExpand={toggleMini} />
+    ) : (
+      <div className="mini"><div className="mini-empty">chargement…</div></div>
+    );
+  }
 
   let content: React.ReactNode;
   if (!data) {
@@ -113,7 +154,10 @@ export default function App() {
           <span className="logo">&gt;_</span>
           <span>TDMD<span className="cursor">_</span></span>
         </div>
-        <span className="profile">{profile.name}</span>
+        <div className="top-right">
+          <ProfileMenu />
+          <button className="mini-icon" onClick={toggleMini} title="Mode mini (coin d'écran)" aria-label="Mode mini"><IconMinimize size={14} /></button>
+        </div>
       </header>
 
       <nav className="tabs" role="tablist">
@@ -123,7 +167,7 @@ export default function App() {
             role="tab"
             aria-selected={ui.tab === t.id && !ui.overview}
             className={ui.tab === t.id && !ui.overview ? "on" : ""}
-            onClick={() => setUi({ tab: t.id, guide: t.id === "current" && ui.tab === "current" ? null : ui.guide, overview: null })}
+            onClick={() => setUi({ ...ui, tab: t.id, guide: t.id === "current" && ui.tab === "current" ? null : ui.guide, overview: null })}
           >
             {t.icon}
             <span>{t.label}</span>
@@ -132,7 +176,7 @@ export default function App() {
         ))}
       </nav>
 
-      <main className="content">{content}</main>
+      <main className="content" ref={contentRef}>{content}</main>
     </div>
   );
 }

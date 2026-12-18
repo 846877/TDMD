@@ -1,31 +1,100 @@
 import { useMemo, useState, useSyncExternalStore } from "react";
-import { IconCheck, IconPin, IconPlay, IconSearch } from "../components/Icons";
+import { IconBack, IconCheck, IconNext, IconPin, IconPlay, IconSearch } from "../components/Icons";
 import { normalize, questTotal, setQuestDone, type AllData } from "../lib/guides";
 import { progressStore } from "../lib/progress";
 import type { RouteTarget } from "../lib/route";
+import type { Quest } from "../lib/types";
+
+// Grandes familles de catégories, pour s'y retrouver d'un coup d'œil.
+const GROUPS: { name: string; match: (cat: string) => boolean }[] = [
+  {
+    name: "Histoire et quêtes principales",
+    match: (c) => /tutoriel|mondiales|temple|krosmoz|eliocalypse|justiciers|la source|fratrie/i.test(c),
+  },
+  { name: "Alignement", match: (c) => /alignement/i.test(c) },
+  { name: "Dimensions divines", match: (c) => /ecaflipus|enutrosor|osavora|srambad|x[ée]lorium/i.test(c) },
+  { name: "Répétables et événements", match: (c) => /almanax|avis de recherche|événements|temporis/i.test(c) },
+  { name: "Zones du monde", match: () => true },
+];
 
 export function QuestsTab({ data, follow }: { data: AllData; follow: (t: RouteTarget) => void }) {
   const [search, setSearch] = useState("");
+  const [category, setCategory] = useState<number | null>(null);
   const [maxLevel, setMaxLevel] = useState(200);
-  const [category, setCategory] = useState<number | "all">("all");
   const [hideDone, setHideDone] = useState(false);
   const profile = useSyncExternalStore(progressStore.subscribe, () => progressStore.profile());
   const reader = progressStore.reader();
 
-  const filtered = useMemo(() => {
-    const s = normalize(search.trim());
+  // Avancement par catégorie.
+  const stats = useMemo(() => {
+    const m = new Map<number, { total: number; done: number }>();
+    for (const q of data.questList) {
+      const s = m.get(q.category) ?? { total: 0, done: 0 };
+      s.total++;
+      if (reader.isQuestFinished(q.id)) s.done++;
+      m.set(q.category, s);
+    }
+    return m;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, profile.progress]);
+
+  const groups = useMemo(() => {
+    const cats = Object.entries(data.questCategories)
+      .map(([id, c]) => ({ id: Number(id), ...c }))
+      .filter((c) => stats.has(c.id))
+      .sort((a, b) => a.order - b.order);
+    const used = new Set<number>();
+    return GROUPS.map((g) => {
+      const list = cats.filter((c) => !used.has(c.id) && g.match(c.name));
+      list.forEach((c) => used.add(c.id));
+      if (g.name === "Zones du monde") list.sort((a, b) => a.name.localeCompare(b.name));
+      return { name: g.name, cats: list };
+    }).filter((g) => g.cats.length);
+  }, [data, stats]);
+
+  const s = normalize(search.trim());
+  const quests = useMemo(() => {
+    if (!s && category === null) return [];
     return data.questList.filter(
       (q) =>
-        q.level <= maxLevel &&
-        (category === "all" || q.category === category) &&
+        (category === null || q.category === category) &&
         (!s || normalize(q.name).includes(s)) &&
+        q.level <= maxLevel &&
         (!hideDone || !reader.isQuestFinished(q.id)),
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data, search, maxLevel, category, hideDone, profile.progress]);
+  }, [data, s, category, maxLevel, hideDone, profile.progress]);
 
-  const doneCount = data.questList.filter((q) => reader.isQuestFinished(q.id)).length;
-  const cats = Object.entries(data.questCategories).sort((a, b) => a[1].order - b[1].order);
+  const totalDone = [...stats.values()].reduce((n, x) => n + x.done, 0);
+
+  const Row = ({ q }: { q: Quest }) => {
+    const total = questTotal(data, q.id);
+    const finished = reader.isQuestFinished(q.id);
+    const d = Math.min(reader.questDone(q.id), total);
+    return (
+      <div className={`check-row ${finished ? "is-done" : ""}`}>
+        <label className="check-hit" title="Marquer comme faite">
+          <input type="checkbox" checked={finished} onChange={(e) => setQuestDone(data, q.id, e.target.checked)} />
+          <span className="box"><IconCheck size={12} /></span>
+        </label>
+        <button className="row-main" onClick={() => follow({ kind: "quest", id: q.id, title: q.name })} title="Suivre cette quête">
+          <span className="item-body">
+            <strong>{q.name}</strong>
+            <small>
+              Niv. {q.level}
+              {category === null && ` · ${data.questCategories[q.category]?.name}`}
+              {q.start?.pos && <> · <IconPin size={11} /> {q.start.pos.x},{q.start.pos.y}</>}
+            </small>
+          </span>
+          {!finished && d > 0 && <span className="badge gold">{d}/{total}</span>}
+          <IconPlay size={16} />
+        </button>
+      </div>
+    );
+  };
+
+  const cat = category !== null ? data.questCategories[category] : null;
+  const catStats = category !== null ? stats.get(category) : null;
 
   return (
     <div className="tab">
@@ -33,48 +102,58 @@ export function QuestsTab({ data, follow }: { data: AllData; follow: (t: RouteTa
         <IconSearch />
         <input placeholder="Rechercher une quête…" value={search} onChange={(e) => setSearch(e.target.value)} />
       </label>
-      <div className="filters">
-        <select value={category} onChange={(e) => setCategory(e.target.value === "all" ? "all" : Number(e.target.value))}>
-          <option value="all">Toutes les catégories</option>
-          {cats.map(([id, c]) => <option key={id} value={id}>{c.name}</option>)}
-        </select>
-        <label className="lvl-input">
-          Niv. ≤
-          <input type="number" min={1} max={200} value={maxLevel} onChange={(e) => setMaxLevel(Number(e.target.value) || 200)} />
-        </label>
-      </div>
-      <label className="toggle">
-        <input type="checkbox" checked={hideDone} onChange={(e) => setHideDone(e.target.checked)} />
-        Masquer les quêtes terminées
-      </label>
-      <small className="muted">{filtered.length} quêtes affichées · {doneCount} terminées au total</small>
-      <div className="list">
-        {filtered.slice(0, 150).map((q) => {
-          const total = questTotal(data, q.id);
-          const finished = reader.isQuestFinished(q.id);
-          const d = Math.min(reader.questDone(q.id), total);
-          return (
-            <div key={q.id} className={`check-row ${finished ? "is-done" : ""}`}>
-              <label className="check-hit" title="Marquer comme faite">
-                <input type="checkbox" checked={finished} onChange={(e) => setQuestDone(data, q.id, e.target.checked)} />
-                <span className="box"><IconCheck size={12} /></span>
-              </label>
-              <button className="row-main" onClick={() => follow({ kind: "quest", id: q.id, title: q.name })}>
-                <span className="item-body">
-                  <strong>{q.name}</strong>
-                  <small>
-                    Niv. {q.level} · {data.questCategories[q.category]?.name}
-                    {q.start?.pos && <> · <IconPin size={11} /> {q.start.pos.x},{q.start.pos.y}</>}
-                  </small>
-                </span>
-                {!finished && d > 0 && <span className="badge gold">{d}/{total}</span>}
-                <IconPlay size={16} />
-              </button>
+
+      {!s && category === null ? (
+        <>
+          <small className="muted">{totalDone} quêtes terminées sur {data.questList.length}</small>
+          {groups.map((g) => (
+            <section key={g.name} className="group">
+              <h3 className="section">{g.name}</h3>
+              <div className="cat-list">
+                {g.cats.map((c) => {
+                  const st = stats.get(c.id)!;
+                  const pct = Math.round((st.done / st.total) * 100);
+                  return (
+                    <button key={c.id} className={`cat-row ${pct === 100 ? "is-complete" : ""}`} onClick={() => setCategory(c.id)}>
+                      <span className="cat-name">{c.name}</span>
+                      <span className="cat-count">{st.done}/{st.total}</span>
+                      <span className="mini-bar"><span style={{ width: `${pct}%` }} /></span>
+                      <IconNext size={14} />
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          ))}
+        </>
+      ) : (
+        <>
+          {cat && !s && (
+            <div className="crumb">
+              <button className="ghost icon" onClick={() => setCategory(null)} aria-label="Toutes les catégories"><IconBack /></button>
+              <div className="guide-title">
+                <h2>{cat.name}</h2>
+                <small>{catStats?.done}/{catStats?.total} quêtes terminées</small>
+              </div>
             </div>
-          );
-        })}
-        {filtered.length > 150 && <small className="muted center">Affine la recherche pour voir les autres quêtes.</small>}
-      </div>
+          )}
+          <div className="filters">
+            <label className="toggle">
+              <input type="checkbox" checked={hideDone} onChange={(e) => setHideDone(e.target.checked)} />
+              Masquer les terminées
+            </label>
+            <label className="lvl-input">
+              Niv. ≤
+              <input type="number" min={1} max={200} value={maxLevel} onChange={(e) => setMaxLevel(Number(e.target.value) || 200)} />
+            </label>
+          </div>
+          <small className="muted">{quests.length} quêtes · clique sur une quête pour la suivre, coche celles déjà faites</small>
+          <div className="list">
+            {quests.slice(0, 200).map((q) => <Row key={q.id} q={q} />)}
+            {quests.length > 200 && <small className="muted center">Affine la recherche pour voir les autres quêtes.</small>}
+          </div>
+        </>
+      )}
     </div>
   );
 }

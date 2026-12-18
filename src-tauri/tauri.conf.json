@@ -13,12 +13,14 @@
     "windows": [
       {
         "title": "TDMD",
-        "width": 380,
-        "height": 620,
-        "minWidth": 300,
-        "minHeight": 300,
+        "width": 360,
+        "height": 560,
+        "minWidth": 240,
+        "minHeight": 120,
         "alwaysOnTop": true,
-        "resizable": true
+        "resizable": true,
+        "label": "main",
+        "transparent": true
       }
     ],
     "security": {

@@ -1,9 +1,8 @@
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useState } from "react";
 import { IconBack, IconCheck, IconCopy, IconList, IconPin } from "../components/Icons";
 import { TargetIcon } from "../components/TargetIcon";
-import { questTotal, type AllData } from "../lib/guides";
-import { progressStore } from "../lib/progress";
-import { buildRoute } from "../lib/route";
+import type { AllData } from "../lib/guides";
+import { copyTravel, useGuide } from "../lib/useGuide";
 
 /** Le guide pas à pas d'un parcours suivi (onglet "En cours"). */
 export function GuideView({
@@ -17,33 +16,14 @@ export function GuideView({
   onBack: () => void;
   onOverview: () => void;
 }) {
-  const profile = useSyncExternalStore(progressStore.subscribe, () => progressStore.profile());
-  const active = profile.active.find((a) => a.id === guideId);
+  const { active, route, step, validate: doValidate, back: doBack, q, qTotal, qDone, pct, canUndo } = useGuide(data, guideId);
   const [copied, setCopied] = useState(false);
-
-  // Recalculé à chaque validation, à partir de l'état réel des quêtes.
-  const route = useMemo(
-    () => (active ? buildRoute(active.target, data, progressStore.reader(), active.lastPos) : null),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [active?.target, data, profile.progress],
-  );
-
-  const step = route?.steps[0];
-  const reader = progressStore.reader();
-
   const validate = () => {
-    if (!step) return;
-    if (step.extraKey) {
-      progressStore.advance(guideId, [{ key: step.extraKey, step: 1, done: true }], step.pos);
-    } else if (step.questId !== undefined) {
-      const total = questTotal(data, step.questId);
-      const n = Math.min(reader.questDone(step.questId) + (step.advance ?? 1), total);
-      progressStore.advance(guideId, [{ key: `quest:${step.questId}`, step: n, done: n >= total }], step.pos);
-    }
+    doValidate();
     setCopied(false);
   };
   const back = () => {
-    progressStore.undo(guideId);
+    doBack();
     setCopied(false);
   };
 
@@ -59,21 +39,8 @@ export function GuideView({
 
   if (!active || !route) return null;
 
-  const pct = route.totalActions ? Math.round((route.doneActions / route.totalActions) * 100) : 0;
-  const copyTravel = async () => {
-    if (!step?.pos) return;
-    try {
-      await navigator.clipboard.writeText(`/travel ${step.pos.x},${step.pos.y}`);
-      setCopied(true);
-    } catch {
-      /* presse-papiers refusé */
-    }
-  };
+  const copy = async () => setCopied(await copyTravel(step?.pos));
 
-  // Où en est la quête de l'étape actuelle.
-  const q = step?.questId !== undefined ? data.quests.get(step.questId) : undefined;
-  const qTotal = q ? questTotal(data, q.id) : 0;
-  const qDone = q ? Math.min(reader.questDone(q.id), qTotal) : 0;
   const stepName = step?.title?.split(" · ")[1];
 
   return (
@@ -123,7 +90,7 @@ export function GuideView({
                 <b>[{step.pos.x}, {step.pos.y}]</b>
                 {step.pos.zone && <small>{step.pos.zone}</small>}
               </div>
-              <button className={copied ? "copy done" : "copy"} onClick={copyTravel}>
+              <button className={copied ? "copy done" : "copy"} onClick={copy}>
                 {copied ? <><IconCheck /> Copié</> : <><IconCopy /> /travel</>}
               </button>
             </div>
@@ -132,7 +99,7 @@ export function GuideView({
           )}
 
           <footer className="nav">
-            <button onClick={back} disabled={active.undo.length === 0}>Précédent</button>
+            <button onClick={back} disabled={!canUndo}>Précédent</button>
             <button className="primary" onClick={validate}><IconCheck size={15} /> Fait, suivant</button>
           </footer>
 

@@ -1,7 +1,7 @@
 import { useMemo, useState, useSyncExternalStore } from "react";
 import { IconBack, IconCheck, IconPin, IconPlay } from "../components/Icons";
 import { TargetIcon } from "../components/TargetIcon";
-import { questTotal, setQuestDone, type AllData } from "../lib/guides";
+import { dofusFor, questTotal, setQuestDone, type AllData } from "../lib/guides";
 import { progressStore } from "../lib/progress";
 import { buildRoute, routeId, type RouteTarget } from "../lib/route";
 
@@ -27,6 +27,9 @@ export function OverviewView({
 
   const todo = route.quests.filter((q) => !reader.isQuestFinished(q) && reader.questDone(q) < questTotal(data, q));
   const done = route.quests.filter((q) => !todo.includes(q));
+  const prereqTodo = todo.filter((q) => !route.direct.has(q));
+  const mainTodo = todo.filter((q) => route.direct.has(q));
+  const kindLabel = dofusFor(data, target) ? "Dofus" : target.kind === "achievement" ? "succès" : "parcours";
   const extrasTodo = route.extras.filter((e) => !reader.isExtraDone(e.key));
   const extrasDone = route.extras.filter((e) => reader.isExtraDone(e.key));
 
@@ -52,6 +55,7 @@ export function OverviewView({
             {q.start?.pos?.zone && ` · ${q.start.pos.zone}`}
           </small>
         </span>
+        {!route.direct.has(qid) && finished && <span className="badge dim">prérequis</span>}
         {!finished && d > 0 && <span className="badge gold">{d}/{total}</span>}
       </label>
     );
@@ -78,9 +82,17 @@ export function OverviewView({
       </button>
       <p className="hint">Coche ce que tu as déjà fait dans le jeu : le guide le sautera automatiquement.</p>
 
-      <h3 className="section">À faire <span>{todo.length + extrasTodo.length}</span></h3>
+      {prereqTodo.length > 0 && (
+        <>
+          <h3 className="section prereq">Prérequis, à faire avant <span>{prereqTodo.length}</span></h3>
+          <p className="hint">Ces quêtes débloquent celles du {kindLabel}. Le guide les fait en premier.</p>
+          <div className="list">{prereqTodo.map((q) => <QuestRow key={q} qid={q} />)}</div>
+        </>
+      )}
+
+      <h3 className="section">Quêtes du {kindLabel} <span>{mainTodo.length + extrasTodo.length}</span></h3>
       <div className="list">
-        {todo.map((q) => <QuestRow key={q} qid={q} />)}
+        {mainTodo.map((q) => <QuestRow key={q} qid={q} />)}
         {extrasTodo.map((e) => (
           <label key={e.key} className="check-row">
             <input type="checkbox" checked={false} onChange={() => progressStore.setExtraDone(e.key, true)} />
@@ -88,7 +100,7 @@ export function OverviewView({
             <span className="item-body"><strong>{e.text}</strong><small>Objectif de succès</small></span>
           </label>
         ))}
-        {todo.length + extrasTodo.length === 0 && <p className="hint">Tout est fait. Bravo !</p>}
+        {mainTodo.length + extrasTodo.length === 0 && <p className="hint">Tout est fait. Bravo !</p>}
       </div>
 
       {done.length + extrasDone.length > 0 && (

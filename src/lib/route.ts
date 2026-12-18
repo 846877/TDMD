@@ -45,6 +45,8 @@ export type Route = {
   steps: GuideStep[];
   /** Toutes les quêtes du parcours : terminées d'abord, puis dans l'ordre du parcours. */
   quests: number[];
+  /** Quêtes demandées directement par l'objectif ; les autres sont des prérequis. */
+  direct: Set<number>;
   extras: Extra[];
   totalActions: number;
   doneActions: number;
@@ -100,10 +102,13 @@ export function actionsOf(q: Quest) {
 /** Toutes les quêtes nécessaires à la cible, prérequis compris. */
 export function collect(target: RouteTarget, data: GameData, _progress?: ProgressReader) {
   const quests = new Set<number>();
+  /** Quêtes demandées directement par l'objectif (les autres sont des prérequis). */
+  const direct = new Set<number>();
   const extras: Extra[] = [];
   const seenAch = new Set<number>();
 
-  const addQuest = (id: number, prereqs = true) => {
+  const addQuest = (id: number, prereqs = true, isDirect = false) => {
+    if (isDirect) direct.add(id);
     if (quests.has(id) || !data.quests.has(id)) return;
     quests.add(id);
     if (!prereqs) return;
@@ -115,15 +120,15 @@ export function collect(target: RouteTarget, data: GameData, _progress?: Progres
     const a = data.achievements.get(id);
     if (!a) return;
     a.objectives.forEach((o, i) => {
-      if (o.quest) addQuest(o.quest);
+      if (o.quest) addQuest(o.quest, true, true);
       else if (o.achievement) addAch(o.achievement);
       else if (o.name) extras.push({ key: `ach:${id}:${i}`, text: o.name === a.name ? o.name : `${a.name} : ${o.name}` });
     });
   };
 
-  if (target.kind === "quest") addQuest(target.id, target.withPrereqs ?? false);
+  if (target.kind === "quest") addQuest(target.id, target.withPrereqs ?? false, true);
   else addAch(target.id);
-  return { quests, extras };
+  return { quests, extras, direct };
 }
 
 export function routeId(t: RouteTarget) {
@@ -131,7 +136,7 @@ export function routeId(t: RouteTarget) {
 }
 
 export function buildRoute(target: RouteTarget, data: GameData, progress: ProgressReader, startPos?: Position): Route {
-  const { quests: needed, extras } = collect(target, data, progress);
+  const { quests: needed, extras, direct } = collect(target, data, progress);
   const total = (id: number) => actionsOf(data.quests.get(id)!).length;
 
   // Avancement de chaque quête (nombre d'actions faites).
@@ -201,6 +206,7 @@ export function buildRoute(target: RouteTarget, data: GameData, progress: Progre
     title: target.title,
     steps: mergeSteps(raw),
     quests: [...doneFirst, ...order],
+    direct,
     extras,
     totalActions,
     doneActions,

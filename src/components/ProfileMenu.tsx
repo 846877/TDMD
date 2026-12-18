@@ -1,0 +1,67 @@
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { progressStore } from "../lib/progress";
+import { IconCheck, IconX } from "./Icons";
+
+/** Menu des personnages : renommer, en ajouter, changer de personnage. */
+export function ProfileMenu() {
+  const profile = useSyncExternalStore(progressStore.subscribe, () => progressStore.profile());
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState(profile.name);
+  const [newName, setNewName] = useState("");
+  const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => setName(profile.name), [profile.id, profile.name]);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
+    window.addEventListener("mousedown", close);
+    return () => window.removeEventListener("mousedown", close);
+  }, [open]);
+
+  const profiles = progressStore.profiles();
+  const count = (id: string) =>
+    Object.entries(profiles.find((p) => p.id === id)?.progress ?? {}).filter(([k, v]) => k.startsWith("quest:") && v.done).length;
+
+  return (
+    <div className="profile-wrap" ref={ref}>
+      <button className="profile" onClick={() => setOpen(!open)} aria-expanded={open} title="Changer ou renommer le personnage">
+        {profile.name} ▾
+      </button>
+      {open && (
+        <div className="profile-menu">
+          <span className="label">Nom du personnage</span>
+          <form className="pm-row" onSubmit={(e) => { e.preventDefault(); progressStore.renameProfile(name); }}>
+            <input id="profile-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} />
+            <button type="submit" className="mini-icon" aria-label="Enregistrer le nom"><IconCheck size={14} /></button>
+          </form>
+
+          <span className="label">Mes personnages</span>
+          <div className="pm-list">
+            {profiles.map((p) => (
+              <div key={p.id} className={`pm-item ${p.id === profile.id ? "on" : ""}`}>
+                <button className="pm-pick" onClick={() => { progressStore.switchProfile(p.id); setOpen(false); }}>
+                  <span>{p.name}</span>
+                  <small>{count(p.id)} quêtes</small>
+                </button>
+                {profiles.length > 1 && (
+                  confirmDelete === p.id ? (
+                    <button className="pm-del sure" onClick={() => { progressStore.deleteProfile(p.id); setConfirmDelete(null); }}>Supprimer ?</button>
+                  ) : (
+                    <button className="mini-icon" aria-label={`Supprimer ${p.name}`} onClick={() => setConfirmDelete(p.id)}><IconX size={12} /></button>
+                  )
+                )}
+              </div>
+            ))}
+          </div>
+
+          <form className="pm-row" onSubmit={(e) => { e.preventDefault(); progressStore.addProfile(newName); setNewName(""); setOpen(false); }}>
+            <input id="profile-new" placeholder="Nouveau personnage…" value={newName} onChange={(e) => setNewName(e.target.value)} maxLength={40} />
+            <button type="submit" className="mini-icon" aria-label="Ajouter le personnage">+</button>
+          </form>
+          <small className="muted">Chaque personnage a sa propre progression.</small>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -144,6 +144,32 @@ export const progressStore = {
     });
   },
 
+  // ---- Personnages ----
+  profiles(): Profile[] {
+    return Object.values(store.profiles);
+  },
+  renameProfile(name: string) {
+    const n = name.trim().slice(0, 40);
+    if (n) update((p) => ({ ...p, name: n }));
+  },
+  addProfile(name: string) {
+    const p: Profile = { id: crypto.randomUUID(), name: name.trim().slice(0, 40) || "Nouveau personnage", progress: {}, history: [], active: [] };
+    store = { current: p.id, profiles: { ...store.profiles, [p.id]: p } };
+    update((x) => x);
+  },
+  switchProfile(id: string) {
+    if (!store.profiles[id]) return;
+    store = { ...store, current: id };
+    update((x) => x);
+  },
+  deleteProfile(id: string) {
+    const rest = Object.values(store.profiles).filter((p) => p.id !== id);
+    if (rest.length === 0) return;
+    const profiles = Object.fromEntries(rest.map((p) => [p.id, p]));
+    store = { current: store.current === id ? rest[0].id : store.current, profiles };
+    update((x) => x);
+  },
+
   isActive(id: string) {
     return this.profile().active.some((a) => a.id === id);
   },
