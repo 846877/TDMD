@@ -1,6 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { IconBack, IconCart, IconCopy, IconHammer, IconLink, IconPin, IconSun } from "../components/Icons";
-import { craftXp, craftsNeeded, dofusDbLink, openLink, xpAt } from "../lib/jobxp";
+import { IconBack, IconCart, IconCopy, IconHammer, IconPin, IconSun } from "../components/Icons";
+import { craftXp, craftsNeeded, xpAt } from "../lib/jobxp";
 import { progressStore } from "../lib/progress";
 
 type Resource = { job: number; item: number; name: string; level: number; spots: { zone: string; n: number }[] };
@@ -113,7 +113,6 @@ function JobView({ data, job, onBack }: { data: JobsData; job: Job; onBack: () =
   const shopping = new Map<number, number>();
   for (const t of rush) for (const [id, q] of t.r.ings) shopping.set(id, (shopping.get(id) ?? 0) + q * t.count);
   const shopList = [...shopping.entries()].sort((a, b) => b[1] - a[1]);
-  const rushLink = rush.length ? dofusDbLink(job.id, rush.map((t) => [t.r.item, t.count]), lvl) : null;
   const copyList = async () => {
     const txt = `Rush ${job.name} ${lvl} → 200 (TDMD)\n` + shopList.map(([id, n]) => `- ${fmtN(n)}x ${data.items[id]?.name ?? id}`).join("\n");
     try { await navigator.clipboard.writeText(txt); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { /* presse-papiers indisponible */ }
@@ -216,7 +215,6 @@ function JobView({ data, job, onBack }: { data: JobsData; job: Job; onBack: () =
                     {r.to <= lvl && <span className="badge ok">fait</span>}
                     {r.xp !== undefined && <span className="badge dim">{r.xp} XP / récolte</span>}
                   </div>
-                  {r.res && <div className="job-kv"><em>Ressource</em><Lines text={r.res.replace(/^Lvl \d+\s*:\s*/, "")} /></div>}
                   {r.craft && <div className="job-kv"><em>Crafts</em><Lines text={r.craft} /></div>}
                   {r.total && <div className="job-kv"><em>Ressources</em><Lines text={r.total} /></div>}
                   {mode === "farm" && r.steps && <div className="job-kv steps"><em>Étapes</em><Lines text={r.steps} /></div>}
@@ -228,11 +226,6 @@ function JobView({ data, job, onBack }: { data: JobsData; job: Job; onBack: () =
           {(mode === "achat" || !guide.modes.achat) && guide.pack.groups.length > 0 && (
             <>
               <h3 className="section"><IconCart size={14} /> Pack complet 1 → 200 <span>à acheter</span></h3>
-              {guide.pack.link && (
-                <button className="cta" onClick={() => openLink(guide.pack.link!)}>
-                  <IconLink /> Ouvrir le plan sur DofusDB
-                </button>
-              )}
               <div className="job-pack">
                 {guide.pack.groups.map((g) => (
                   <div key={g.cat} className="job-pack-group">
@@ -267,11 +260,6 @@ function JobView({ data, job, onBack }: { data: JobsData; job: Job; onBack: () =
             Pour ceux qui achètent tout d'un coup : à chaque palier, la recette qui demande le moins de ressources pour
             monter. Nombre de crafts calculé avec la formule d'XP du jeu, depuis ton niveau actuel.
           </p>
-          {rushLink && (
-            <button className="cta" onClick={() => openLink(rushLink)}>
-              <IconLink /> Ouvrir ce rush sur DofusDB
-            </button>
-          )}
           <div className="list">
             {rush.map((t, i) => (
               <div key={t.from} className={`job-tier ${i === 0 ? "is-now" : ""}`}>

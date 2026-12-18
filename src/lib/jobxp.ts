@@ -26,24 +26,3 @@ export function craftsNeeded(recipeLevel: number, ratio: number, from: number, t
   return n;
 }
 
-/** Lien vers l'outil « XP Métier » de DofusDB, pré-rempli (objets à crafter dans l'ordre). */
-export function dofusDbLink(job: number, list: [number, number][], startLevel: number) {
-  const merged: [number, number][] = [];
-  for (const [item, n] of list) {
-    const last = merged[merged.length - 1];
-    if (last && last[0] === item) last[1] += n;
-    else merged.push([item, n]);
-  }
-  const l = merged.map(([i, n]) => `${i}:${n}`).join(",");
-  return `https://dofusdb.fr/fr/tools/jobs-xp?list=${l}&job=${job}&xp=${xpAt(startLevel)}&coef=100`;
-}
-
-/** Ouvre un lien dans le navigateur (appli Tauri ou navigateur classique). */
-export async function openLink(url: string) {
-  try {
-    const { openUrl } = await import("@tauri-apps/plugin-opener");
-    await openUrl(url);
-  } catch {
-    window.open(url, "_blank", "noopener");
-  }
-}
