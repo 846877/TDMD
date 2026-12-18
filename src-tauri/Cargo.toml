@@ -1,6 +1,6 @@
 [package]
 name = "guide-dofus"
-version = "1.0.0"
+version = "1.0.1"
 description = "Add-on personnel de guides pour Dofus 3"
 authors = ["Quentin"]
 edition = "2024"
