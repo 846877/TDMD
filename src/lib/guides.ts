@@ -1,22 +1,36 @@
-import type { Guide } from "./types";
+import type { Guide, Quest, QuestCategory } from "./types";
 
-// Charge automatiquement tous les fichiers .json du dossier src/guides.
-// Pour ajouter un guide : dépose un nouveau fichier .json dans ce dossier.
-const files = import.meta.glob<Guide>("../guides/*.json", { eager: true, import: "default" });
+// Les données sont chargées à la demande pour que la fenêtre s'ouvre instantanément.
+let cache: Promise<{ quests: Quest[]; categories: Record<number, QuestCategory> }> | null = null;
 
-export const guides: Guide[] = Object.values(files).sort((a, b) => (a.level ?? 0) - (b.level ?? 0));
+export function loadData() {
+  cache ??= Promise.all([import("../data/quests.json"), import("../data/quest-categories.json")]).then(
+    ([q, c]) => ({
+      quests: (q.default as Quest[]).sort((a, b) => a.level - b.level || a.name.localeCompare(b.name)),
+      categories: c.default as Record<number, QuestCategory>,
+    }),
+  );
+  return cache;
+}
 
-// Progression sauvegardée en local (étape en cours par guide).
-const KEY = "guide-dofus:progress";
-
-export function loadProgress(): Record<string, number> {
-  try {
-    return JSON.parse(localStorage.getItem(KEY) ?? "{}");
-  } catch {
-    return {};
+/** Transforme une quête en guide pas à pas : une étape par objectif. */
+export function questToGuide(q: Quest): Guide {
+  const steps: Guide["steps"] = [];
+  if (q.start) {
+    steps.push({
+      title: "Démarrer la quête",
+      text: q.start.npc ? `Parler à ${q.start.npc} pour lancer la quête.` : "Lancer la quête.",
+      pos: q.start.pos,
+    });
   }
+  for (const s of q.steps) {
+    for (const o of s.objectives) {
+      steps.push({ title: s.name, detail: s.description, text: o.text, pos: o.pos });
+    }
+  }
+  return { id: `quest:${q.id}`, title: q.name, subtitle: `Niveau ${q.level}`, steps };
 }
 
-export function saveProgress(p: Record<string, number>) {
-  localStorage.setItem(KEY, JSON.stringify(p));
-}
+/** Normalise un texte pour la recherche (sans accents ni majuscules). */
+export const normalize = (s: string) =>
+  s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();

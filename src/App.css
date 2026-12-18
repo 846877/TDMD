@@ -5,24 +5,36 @@
   background: #1c1f24;
 }
 body { margin: 0; }
-main, .guide { padding: 12px; display: flex; flex-direction: column; gap: 10px; min-height: calc(100vh - 24px); }
+.page { padding: 12px; display: flex; flex-direction: column; gap: 10px; min-height: calc(100vh - 24px); box-sizing: border-box; }
 h1, h2 { margin: 0; }
 h1 { font-size: 18px; }
 h2 { font-size: 16px; margin-top: 6px; }
-button {
-  font: inherit; color: inherit; cursor: pointer;
+.muted { color: #a0a7b0; }
+button, input, select {
+  font: inherit; color: inherit;
   background: #2d333b; border: 1px solid #444c56; border-radius: 6px; padding: 8px 10px;
 }
+button { cursor: pointer; }
 button:hover:not(:disabled) { background: #3a424c; }
 button:disabled { opacity: 0.4; cursor: default; }
+button.primary { background: #2f6f3e; border-color: #3d8b4f; }
+button.primary:hover:not(:disabled) { background: #378049; }
 .link { background: none; border: none; padding: 0; color: #9cc3ff; text-align: left; }
-.card { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left; }
-.card small { color: #a0a7b0; }
-.lvl { font-size: 12px; color: #f0c674; }
+.link:hover:not(:disabled) { background: none; text-decoration: underline; }
+.filters { display: flex; gap: 8px; align-items: center; }
+.filters select { flex: 1; min-width: 0; }
+.filters label { display: flex; gap: 6px; align-items: center; white-space: nowrap; }
+.filters input { width: 56px; }
+.list { display: flex; flex-direction: column; gap: 6px; }
+.card { display: flex; flex-direction: column; align-items: stretch; gap: 4px; text-align: left; }
+.row { display: flex; justify-content: space-between; gap: 8px; }
+.lvl { font-size: 12px; color: #f0c674; white-space: nowrap; }
 .bar { height: 6px; background: #2d333b; border-radius: 3px; margin: 6px 0 2px; }
 .bar div { height: 100%; background: #6cc070; border-radius: 3px; transition: width .2s; }
 .step { flex: 1; display: flex; flex-direction: column; gap: 10px; }
-.step p { font-size: 15px; line-height: 1.5; margin: 0; }
-.quest { font-size: 12px; color: #f0c674; }
+.objective { font-size: 15px; line-height: 1.5; margin: 0; }
+.detail { margin: 0; font-size: 13px; font-style: italic; }
+.quest { font-size: 12px; color: #f0c674; font-weight: 600; }
+.where { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: #252a31; border-radius: 6px; padding: 6px 8px; }
 footer { display: flex; gap: 8px; }
 footer button { flex: 1; }
