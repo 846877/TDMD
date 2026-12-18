@@ -55,3 +55,5 @@ export const IconList = ({ size = 16 }: P) => svg(size, <><path d="M9 6h11M9 12h
 export const IconMinimize = ({ size = 16 }: P) => svg(size, <><path d="M4 14h6v6M20 10h-6V4" /><path d="M14 10l7-7M3 21l7-7" /></>);
 export const IconExpand = ({ size = 16 }: P) => svg(size, <><path d="M15 3h6v6M9 21H3v-6" /><path d="M21 3l-7 7M3 21l7-7" /></>);
 export const IconNext = ({ size = 16 }: P) => svg(size, <path d="M9 5l7 7-7 7" />);
+export const IconGuild = ({ size = 18 }: P) => svg(size, <><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6z" /><path d="M9 12l2 2 4-4" /></>);
+export const IconRefresh = ({ size = 16 }: P) => svg(size, <><path d="M20 11a8 8 0 0 0-14.5-4.5L4 8" /><path d="M4 4v4h4" /><path d="M4 13a8 8 0 0 0 14.5 4.5L20 16" /><path d="M20 20v-4h-4" /></>);

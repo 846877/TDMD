@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { IconEgg, IconHammer, IconMinimize, IconPlay, IconScroll, IconTrophy } from "./components/Icons";
+import { IconEgg, IconGuild, IconHammer, IconMinimize, IconPlay, IconScroll, IconTrophy } from "./components/Icons";
+import { GuildTab } from "./views/GuildTab";
+import { guildStore } from "./lib/guildStore";
 import { loadData, type AllData } from "./lib/guides";
 import { progressStore } from "./lib/progress";
 import { routeId, type RouteTarget } from "./lib/route";
@@ -19,7 +21,7 @@ import "@fontsource-variable/jetbrains-mono";
 import "@fontsource-variable/nunito";
 import "./App.css";
 
-type Tab = "current" | "quests" | "dofus" | "achievements" | "jobs";
+type Tab = "current" | "quests" | "dofus" | "achievements" | "jobs" | "guild";
 
 const TABS: { id: Tab; label: string; icon: React.ReactNode }[] = [
   { id: "current", label: "En cours", icon: <IconPlay /> },
@@ -27,6 +29,7 @@ const TABS: { id: Tab; label: string; icon: React.ReactNode }[] = [
   { id: "quests", label: "Quêtes", icon: <IconScroll /> },
   { id: "achievements", label: "Succès", icon: <IconTrophy /> },
   { id: "jobs", label: "Métiers", icon: <IconHammer /> },
+  { id: "guild", label: "Guilde", icon: <IconGuild /> },
 ];
 
 // Écran affiché, mémorisé entre deux lancements : on revient exactement où on était.
@@ -62,7 +65,10 @@ export default function App() {
   const profile = useSyncExternalStore(progressStore.subscribe, () => progressStore.profile());
 
   useEffect(() => {
-    loadData().then(setData);
+    loadData().then((d) => {
+      setData(d);
+      guildStore.start(d);
+    });
   }, []);
 
   // Mode mini : on applique la taille et la position de la fenêtre au démarrage et à chaque bascule.
@@ -160,6 +166,8 @@ export default function App() {
     content = <QuestsTab data={data} openQuest={openQuest} />;
   } else if (ui.tab === "achievements") {
     content = <AchievementsTab data={data} overview={showOverview} />;
+  } else if (ui.tab === "guild") {
+    content = <GuildTab data={data} />;
   } else {
     content = <JobsTab />;
   }
