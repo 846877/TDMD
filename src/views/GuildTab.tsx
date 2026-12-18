@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { IconCheck, IconGuild, IconRefresh, IconX } from "../components/Icons";
 import { DofusImage } from "../components/TargetIcon";
 import {
+  setGuildRank,
   deleteMember, frError, guildConfigured, listCharacters, listMembers, score, setRole, signIn, signOut, signUp,
   type Character, type Member, type Role,
 } from "../lib/guild";
@@ -216,7 +217,7 @@ function GuildHome({ data, me }: { data: AllData; me: Member }) {
                   <span className={`pos p${i + 1}`}>{i + 1}</span>
                   <span className="who">
                     <strong>{c.name}</strong>
-                    <small>{byId.get(c.owner)?.pseudo} · {ago(c.updated_at)}</small>
+                    <small>{byId.get(c.owner)?.pseudo}{byId.get(c.owner)?.guild_rank ? ` (${byId.get(c.owner)?.guild_rank})` : ""} · {ago(c.updated_at)}</small>
                   </span>
                   <span className="stats">
                     <b>{c.dofus_done.length}</b><small>Dofus</small>
@@ -250,6 +251,7 @@ function GuildHome({ data, me }: { data: AllData; me: Member }) {
 function AdminPanel({ me, members, chars, reload }: { me: Member; members: Member[]; chars: Character[]; reload: () => Promise<void> }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<{ id: string; action: "remove" | "delete" } | null>(null);
+  const [rankEdit, setRankEdit] = useState<{ id: string; value: string } | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
   const act = async (id: string, fn: () => Promise<void>) => {
@@ -290,10 +292,22 @@ function AdminPanel({ me, members, chars, reload }: { me: Member; members: Membe
               return (
                 <div key={m.id} className={`g-member ${role}`}>
                   <div className="who">
-                    <strong>{m.pseudo}{m.founder && <span className="role admin">fondateur</span>}{self && <span className="role">toi</span>}</strong>
+                    <strong>{m.pseudo}{m.guild_rank && <span className="role rank">{m.guild_rank}</span>}{m.founder && <span className="role admin">créateur de l'app</span>}{self && <span className="role">toi</span>}</strong>
                     <small>inscrit {ago(m.created_at)} · vu {ago(m.last_seen)} · {charCount(m.id)} perso</small>
                   </div>
-                  {!locked && (
+                  {rankEdit?.id === m.id ? (
+                    <form className="g-btns" onSubmit={(e) => { e.preventDefault(); act(m.id, () => setGuildRank(m.id, rankEdit.value)); setRankEdit(null); }}>
+                      <input className="rank-input" value={rankEdit.value} maxLength={30} autoFocus placeholder="Rang en jeu"
+                        onChange={(e) => setRankEdit({ id: m.id, value: e.target.value })} />
+                      <button className="ok small" type="submit">OK</button>
+                      <button className="ghost small" type="button" onClick={() => setRankEdit(null)}>Annuler</button>
+                    </form>
+                  ) : role !== "pending" && role !== "removed" && (
+                    <div className="g-btns">
+                      <button className="ghost small" onClick={() => setRankEdit({ id: m.id, value: m.guild_rank ?? "" })}>Rang</button>
+                    </div>
+                  )}
+                  {!locked && !rankEdit && (
                     <div className="g-btns">
                       {c ? (
                         <>

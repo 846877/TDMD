@@ -8,7 +8,7 @@ import type { Profile } from "./progress";
 import { targetProgress, type ProgressReader, type RouteTarget } from "./route";
 
 export type Role = "pending" | "member" | "admin" | "removed";
-export type Member = { id: string; pseudo: string; role: Role; created_at: string; last_seen: string; founder: boolean };
+export type Member = { id: string; pseudo: string; role: Role; created_at: string; last_seen: string; founder: boolean; guild_rank?: string | null };
 export type Character = {
   id: string;
   owner: string;
@@ -153,3 +153,9 @@ export async function pushCharacter(owner: string, p: Profile, data: AllData) {
 /** Score du classement : Dofus d'abord, puis succès, puis quêtes. */
 export const score = (c: Pick<Character, "dofus_done" | "achievements_done" | "quests_done">) =>
   c.dofus_done.length * 1_000_000 + c.achievements_done * 1_000 + c.quests_done;
+
+/** Admin : définit le rang en jeu d'un membre (vide pour l'effacer). */
+export async function setGuildRank(target: string, rank: string) {
+  const { error } = await sb().rpc("set_guild_rank", { target, new_rank: rank });
+  if (error) throw new Error(frError(error.message));
+}

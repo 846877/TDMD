@@ -405,3 +405,5 @@ button.small:disabled { opacity: .5; }
 /* Mise à jour disponible */
 .update-banner { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 6px 10px 0; padding: 6px 10px;
   border: 1px solid var(--gold); border-radius: 6px; background: #39ff8812; font-size: 12px; color: var(--gold); }
+.role.rank { color: #ffb36b; border-color: #ffb36b80; background: #ff8a3c14; text-transform: none; }
+.rank-input { flex: 1; min-width: 0; padding: 4px 8px; font-size: 12px; }
