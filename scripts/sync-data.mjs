@@ -246,6 +246,13 @@ async function main() {
   await writeFile(new URL("achievements.json", OUT), JSON.stringify(achievements));
   await writeFile(new URL("achievement-categories.json", OUT), JSON.stringify(achCategories));
   await writeFile(new URL("dofus.json", OUT), JSON.stringify(dofus, null, 1));
+
+  // 9. Zaaps (indices de la carte du monde, catégorie 9, nom "Zaap")
+  const hints = await getAll("/hints", { categoryId: 9 }, "Zaaps");
+  const zaaps = hints
+    .filter((h) => /zaap/i.test(fr(h.name)) && !/zaapi/i.test(fr(h.name)))
+    .map((h) => ({ x: h.x, y: h.y, world: h.worldMapId, zone: subAreas[h.subareaId] }));
+  await writeFile(new URL("zaaps.json", OUT), JSON.stringify(zaaps));
   await writeFile(new URL("quests.json", OUT), JSON.stringify(quests));
   await writeFile(new URL("quest-categories.json", OUT), JSON.stringify(cats));
   await writeFile(

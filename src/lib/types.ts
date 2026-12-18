@@ -27,21 +27,52 @@ export type Quest = {
   event: boolean;
   needQuests: number[];
   needAchievements: number[];
+  rewards: RewardItem[];
   start?: { npc?: string; pos?: Position };
   steps: QuestStep[];
 };
 
 export type QuestCategory = { name: string; order: number };
 
+export type RewardItem = { id: number; name: string; qty: number; type?: number };
+
+export type Achievement = {
+  id: number;
+  name: string;
+  description: string;
+  category: number;
+  level: number;
+  points: number;
+  /** Chaque objectif est une quête à finir, un sous-succès, ou autre chose (nom seul). */
+  objectives: { name: string; quest?: number; achievement?: number }[];
+  rewards: RewardItem[];
+};
+
+export type AchievementCategory = { name: string; parent: number; order: number };
+
+export type Dofus = {
+  id: number;
+  name: string;
+  level: number;
+  fromQuests: number[];
+  fromAchievements: number[];
+};
+
+export type Zaap = { x: number; y: number; world: number; zone?: string };
+
 // ---- Guide : ce qu'affiche le lecteur, une étape à la fois ----
 
 export type GuideStep = {
   text: string;
+  /** Plusieurs actions au même endroit (sinon seulement `text`). */
+  lines?: string[];
   /** Titre de l'étape de quête à laquelle appartient cette ligne. */
   title?: string;
   /** Description de l'étape de quête. */
   detail?: string;
   pos?: Position;
+  /** Quête concernée (dans un parcours qui mélange plusieurs quêtes). */
+  questId?: number;
 };
 
 export type Guide = {
