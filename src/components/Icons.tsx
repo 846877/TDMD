@@ -57,3 +57,6 @@ export const IconExpand = ({ size = 16 }: P) => svg(size, <><path d="M15 3h6v6M9
 export const IconNext = ({ size = 16 }: P) => svg(size, <path d="M9 5l7 7-7 7" />);
 export const IconGuild = ({ size = 18 }: P) => svg(size, <><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6z" /><path d="M9 12l2 2 4-4" /></>);
 export const IconRefresh = ({ size = 16 }: P) => svg(size, <><path d="M20 11a8 8 0 0 0-14.5-4.5L4 8" /><path d="M4 4v4h4" /><path d="M4 13a8 8 0 0 0 14.5 4.5L20 16" /><path d="M20 20v-4h-4" /></>);
+export const IconLink = ({ size = 16 }: P) => svg(size, <><path d="M14 4h6v6" /><path d="M20 4l-9 9" /><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></>);
+export const IconCart = ({ size = 16 }: P) => svg(size, <><path d="M3 4h2l2.4 11h10.2L20 8H6.2" /><circle cx="9" cy="19" r="1.4" /><circle cx="17" cy="19" r="1.4" /></>);
+export const IconSun = ({ size = 16 }: P) => svg(size, <><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></>);

@@ -1,21 +1,32 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { IconBack, IconHammer, IconPin } from "../components/Icons";
+import { IconBack, IconCart, IconCopy, IconHammer, IconLink, IconPin, IconSun } from "../components/Icons";
+import { craftXp, craftsNeeded, dofusDbLink, openLink, xpAt } from "../lib/jobxp";
 import { progressStore } from "../lib/progress";
 
 type Resource = { job: number; item: number; name: string; level: number; spots: { zone: string; n: number }[] };
-type Job = { id: number; name: string; mage: boolean; recipes: number; tiers: { from: number; to: number; recipes: number[] }[]; resources: Resource[] };
+type Job = { id: number; name: string; mage: boolean; recipes: number; rush: { from: number; to: number; recipe: number; count: number }[]; resources: Resource[] };
 type JobsData = {
   jobs: Job[];
-  recipes: Record<string, { name: string; level: number; ings: [number, number][] }>;
+  recipes: Record<string, { name: string; item: number; level: number; ratio: number; ings: [number, number][] }>;
   items: Record<string, { name: string; harvest?: number }>;
 };
 
-let cache: JobsData | null = null;
-const load = () => import("../data/jobs.json").then((m) => (cache = m.default as unknown as JobsData));
+type GuideRow = { tier: string; res?: string; max?: string; avg?: string; xp?: number; craft?: string; total?: string; steps?: string; xpsteps?: string; palier?: string };
+type Guide = {
+  sheet: string;
+  modes: { farm: GuideRow[]; achat?: GuideRow[] };
+  almanax: [string, string][];
+  pack: { link: string | null; groups: { cat: string; items: string[] }[] };
+};
 
-/** XP totale pour atteindre un niveau de métier (20 × N XP pour passer du niveau N au suivant). */
-const xpAt = (lvl: number) => 10 * lvl * (lvl - 1);
-const fmt = (n: number) => n.toLocaleString("fr-FR");
+let cache: JobsData | null = null;
+let guides: Record<string, Guide> = {};
+const load = () =>
+  Promise.all([import("../data/jobs.json"), import("../data/jobs-guide.json")]).then(([m, g]) => {
+    guides = g.default as unknown as Record<string, Guide>;
+    return (cache = m.default as unknown as JobsData);
+  });
+
 
 export function JobsTab() {
   const [data, setData] = useState<JobsData | null>(cache);
@@ -31,8 +42,8 @@ export function JobsTab() {
 
   const groups: [string, Job[]][] = [
     ["Récolte", data.jobs.filter((j) => j.resources.length > 0)],
-    ["Artisanat", data.jobs.filter((j) => !j.mage && j.resources.length === 0 && j.tiers.length > 0)],
-    ["Forgemagie et autres", data.jobs.filter((j) => j.mage || (j.resources.length === 0 && j.tiers.length === 0))],
+    ["Artisanat", data.jobs.filter((j) => !j.mage && j.resources.length === 0 && j.rush.length > 0)],
+    ["Forgemagie et autres", data.jobs.filter((j) => j.mage || (j.resources.length === 0 && j.rush.length === 0))],
   ];
   const at200 = data.jobs.filter((j) => progressStore.jobLevel(j.id) >= 200).length;
 
@@ -53,7 +64,7 @@ export function JobsTab() {
                   <img className="job-img" src={`./jobs/${j.id}.png`} alt="" />
                   <strong>{j.name}</strong>
                   <div className="mini-bar"><div style={{ width: `${(lvl / 200) * 100}%` }} /></div>
-                  <small>niv. {lvl}</small>
+                  <small>niv. {lvl}{guides[j.id] ? " · guide" : ""}</small>
                 </button>
               );
             })}
@@ -64,20 +75,59 @@ export function JobsTab() {
   );
 }
 
+const fmtN = (n: number) => n.toLocaleString("fr-FR");
+/** « Paysan Lvl 20 » → 20 (le palier 0 du fichier = niveau 1). */
+const tierLevel = (t: string) => Math.max(1, Number(/Lvl\s*(\d+)/.exec(t)?.[1] ?? 1));
+const MONTHS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
+const dayLabel = (md: string) => { const [m, d] = md.split("-").map(Number); return `${d} ${MONTHS[m - 1]}`; };
+
+function Lines({ text }: { text?: string | number }) {
+  if (text === undefined || text === "") return null;
+  return <span className="pre">{String(text)}</span>;
+}
+
 function JobView({ data, job, onBack }: { data: JobsData; job: Job; onBack: () => void }) {
   const lvl = progressStore.jobLevel(job.id);
+  const guide = guides[job.id];
   const [draft, setDraft] = useState(String(lvl));
+  const [mode, setMode] = useState<"farm" | "achat">("farm");
   const [showPast, setShowPast] = useState(false);
+  const [copied, setCopied] = useState(false);
   useEffect(() => setDraft(String(lvl)), [lvl]);
   const set = (n: number) => progressStore.setJobLevel(job.id, n);
   const left = Math.max(0, xpAt(200) - xpAt(lvl));
   const pct = Math.round((xpAt(lvl) / xpAt(200)) * 100);
   const jobName = (id?: number) => data.jobs.find((j) => j.id === id)?.name;
-
-  const current = job.tiers.findIndex((t) => lvl >= t.from && lvl < t.to);
-  const tiers = job.tiers.map((t, i) => ({ ...t, i })).filter((t) => showPast || t.to > lvl || lvl >= 200);
   const unlocked = job.resources.filter((r) => r.level <= lvl);
   const bestRes = unlocked[unlocked.length - 1];
+
+  // Plan rush calculé depuis le niveau actuel (le palier en cours est recalculé au plus juste).
+  const rush = job.rush
+    .filter((t) => t.to > lvl)
+    .map((t) => {
+      const r = data.recipes[t.recipe];
+      const from = Math.max(t.from, lvl);
+      const count = from === t.from ? t.count : craftsNeeded(r.level, r.ratio, from, t.to);
+      return { ...t, from, count, r, xp: craftXp(r.level, from, r.ratio) };
+    });
+  const shopping = new Map<number, number>();
+  for (const t of rush) for (const [id, q] of t.r.ings) shopping.set(id, (shopping.get(id) ?? 0) + q * t.count);
+  const shopList = [...shopping.entries()].sort((a, b) => b[1] - a[1]);
+  const rushLink = rush.length ? dofusDbLink(job.id, rush.map((t) => [t.r.item, t.count]), lvl) : null;
+  const copyList = async () => {
+    const txt = `Rush ${job.name} ${lvl} → 200 (TDMD)\n` + shopList.map(([id, n]) => `- ${fmtN(n)}x ${data.items[id]?.name ?? id}`).join("\n");
+    try { await navigator.clipboard.writeText(txt); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { /* presse-papiers indisponible */ }
+  };
+
+  // Guide du fichier de la guilde.
+  const rows = guide ? (mode === "achat" && guide.modes.achat ? guide.modes.achat : guide.modes.farm) : [];
+  const rowsWithRange = rows.map((r, i) => ({ ...r, from: tierLevel(r.tier), to: i + 1 < rows.length ? tierLevel(rows[i + 1].tier) : 200 }));
+  const shownRows = rowsWithRange.filter((r) => showPast || r.to > lvl || lvl >= 200);
+  const today = new Date();
+  const md = `${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+  const alma = guide?.almanax ?? [];
+  const todayBonus = alma.filter(([d]) => d === md);
+  const upcoming = [...alma.filter(([d]) => d > md), ...alma.filter(([d]) => d < md)].slice(0, 6);
 
   return (
     <div className="tab overview job-view">
@@ -86,7 +136,7 @@ function JobView({ data, job, onBack }: { data: JobsData; job: Job; onBack: () =
         <img className="job-img big" src={`./jobs/${job.id}.png`} alt="" />
         <div className="guide-title">
           <h2>{job.name}</h2>
-          <small>{lvl >= 200 ? "Maître artisan !" : `${fmt(left)} XP avant le niveau 200`}</small>
+          <small>{lvl >= 200 ? "Maître artisan !" : `${fmtN(left)} XP avant le niveau 200`}</small>
         </div>
         <div className="ring" style={{ "--p": `${pct}%` } as React.CSSProperties}><span>{lvl}</span></div>
       </header>
@@ -99,8 +149,8 @@ function JobView({ data, job, onBack }: { data: JobsData; job: Job; onBack: () =
         <input
           type="number" min={1} max={200} value={draft}
           onChange={(e) => setDraft(e.target.value)}
-          onBlur={() => set(Number(draft))}
-          onKeyDown={(e) => e.key === "Enter" && set(Number(draft))}
+          onBlur={(e) => { set(Number(e.currentTarget.value)); setDraft(String(progressStore.jobLevel(job.id))); }}
+          onKeyDown={(e) => { if (e.key === "Enter") { set(Number(e.currentTarget.value)); setDraft(String(progressStore.jobLevel(job.id))); } }}
         />
         <button className="ghost" onClick={() => set(lvl + 1)}>+1</button>
         <button className="ghost" onClick={() => set(lvl + 10)}>+10</button>
@@ -112,11 +162,21 @@ function JobView({ data, job, onBack }: { data: JobsData; job: Job; onBack: () =
           (ajout de runes). Plus l'objet est de haut niveau, plus tu gagnes d'XP.
         </p>
       )}
-      {!job.mage && job.tiers.length === 0 && job.resources.length === 0 && (
+      {!job.mage && !guide && job.rush.length === 0 && job.resources.length === 0 && (
         <p className="job-note">Ce métier n'a pas de recette ni de ressource à récolter dans les données du jeu.</p>
       )}
 
-      {bestRes && lvl < 200 && (
+      {guide && alma.length > 0 && (
+        <div className={`job-alma ${todayBonus.length ? "is-today" : ""}`}>
+          <IconSun size={18} />
+          <span className="item-body">
+            <strong>{todayBonus.length ? `Almanax du jour : ${todayBonus[0][1]}` : "Almanax du jour : pas de bonus pour ce métier"}</strong>
+            {upcoming[0] && <small>Prochain bonus le {dayLabel(upcoming[0][0])} : {upcoming[0][1]}</small>}
+          </span>
+        </div>
+      )}
+
+      {bestRes && lvl < 200 && (!guide || mode === "farm") && (
         <div className="job-now">
           <img src={`./jobs/res/${bestRes.item}.png`} alt="" />
           <span className="item-body">
@@ -126,53 +186,133 @@ function JobView({ data, job, onBack }: { data: JobsData; job: Job; onBack: () =
         </div>
       )}
 
-      {job.tiers.length > 0 && (
+      {guide && (
         <>
-          <h3 className="section">Plan de montée <span>{job.recipes} recettes</span></h3>
+          <h3 className="section">Guide de la guilde <span>{guide.modes.achat ? "2 façons de monter" : "plan complet"}</span></h3>
+          {guide.modes.achat && (
+            <div className="seg">
+              <button className={mode === "farm" ? "on" : ""} onClick={() => setMode("farm")}>Je farm mes ressources</button>
+              <button className={mode === "achat" ? "on" : ""} onClick={() => setMode("achat")}>J'achète et je crafte (rush)</button>
+            </div>
+          )}
           <p className="hint">
-            Une recette de ton niveau fait gagner environ un niveau. En dessous, elle rapporte de moins en moins
-            (plus rien au-delà de 100 niveaux d'écart). Voici les recettes les plus simples à chaque palier.
+            {mode === "achat"
+              ? "Achète toutes les ressources d'un coup et enchaîne les crafts. La liste de courses complète est en dessous."
+              : "Suis les étapes dans l'ordre. Fie-toi toujours à l'XP indiquée, pas au nombre de ressources (il varie à chaque récolte)."}
           </p>
-          {lvl > 1 && current !== 0 && (
+          {lvl > 1 && rowsWithRange.some((r) => r.to <= lvl) && (
             <label className="hide-done">
               <input type="checkbox" checked={showPast} onChange={(e) => setShowPast(e.target.checked)} /> Afficher les paliers déjà passés
             </label>
           )}
           <div className="list">
-            {tiers.map((t) => (
-              <div key={t.from} className={`job-tier ${t.i === current ? "is-now" : ""} ${t.to <= lvl ? "is-past" : ""}`}>
-                <div className="job-tier-head">
-                  <strong>Niv. {t.from} → {t.to}</strong>
-                  {t.i === current && <span className="badge gold">tu es ici</span>}
-                  {t.to <= lvl && <span className="badge ok">fait</span>}
+            {shownRows.map((r) => {
+              const now = lvl >= r.from && lvl < r.to;
+              return (
+                <div key={r.tier} className={`job-tier ${now ? "is-now" : ""} ${r.to <= lvl ? "is-past" : ""}`}>
+                  <div className="job-tier-head">
+                    <strong>Niv. {r.from} → {r.to}</strong>
+                    {now && <span className="badge gold">tu es ici</span>}
+                    {r.to <= lvl && <span className="badge ok">fait</span>}
+                    {r.xp !== undefined && <span className="badge dim">{r.xp} XP / récolte</span>}
+                  </div>
+                  {r.res && <div className="job-kv"><em>Ressource</em><Lines text={r.res.replace(/^Lvl \d+\s*:\s*/, "")} /></div>}
+                  {r.craft && <div className="job-kv"><em>Crafts</em><Lines text={r.craft} /></div>}
+                  {r.total && <div className="job-kv"><em>Ressources</em><Lines text={r.total} /></div>}
+                  {mode === "farm" && r.steps && <div className="job-kv steps"><em>Étapes</em><Lines text={r.steps} /></div>}
+                  {mode === "farm" && r.xpsteps && <div className="job-kv"><em>Repères XP</em><Lines text={r.xpsteps} /></div>}
                 </div>
-                {t.recipes.map((rid, k) => {
-                  const r = data.recipes[rid];
-                  return (
-                    <div key={rid} className="job-recipe">
-                      <span className="job-recipe-name">{k === 0 ? "★ " : ""}{r.name} <small>niv. {r.level}</small></span>
-                      <span className="job-ings">
-                        {r.ings.map(([id, q]) => {
-                          const it = data.items[id];
-                          const by = jobName(it?.harvest);
-                          return (
-                            <span key={id} className={`ing ${by ? "harvest" : ""}`} title={by ? `Récolté par : ${by}` : "Drop de monstre ou objet fabriqué"}>
-                              {q}× {it?.name ?? `#${id}`}
-                            </span>
-                          );
-                        })}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-            ))}
+              );
+            })}
           </div>
-          <p className="hint sub"><span className="ing harvest">vert</span> = ressource récoltable par un métier · ★ = la plus simple du palier</p>
+          {(mode === "achat" || !guide.modes.achat) && guide.pack.groups.length > 0 && (
+            <>
+              <h3 className="section"><IconCart size={14} /> Pack complet 1 → 200 <span>à acheter</span></h3>
+              {guide.pack.link && (
+                <button className="cta" onClick={() => openLink(guide.pack.link!)}>
+                  <IconLink /> Ouvrir le plan sur DofusDB
+                </button>
+              )}
+              <div className="job-pack">
+                {guide.pack.groups.map((g) => (
+                  <div key={g.cat} className="job-pack-group">
+                    <strong>{g.cat}</strong>
+                    <ul>{g.items.map((it) => <li key={it}>{it}</li>)}</ul>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+          {upcoming.length > 0 && (
+            <>
+              <h3 className="section"><IconSun size={14} /> Bonus Almanax à venir <span>{job.name}</span></h3>
+              <div className="list">
+                {upcoming.map(([d, t]) => (
+                  <div key={d + t} className="check-row job-alma-row">
+                    <span className="badge gold">{dayLabel(d)}</span>
+                    <span className="item-body"><small>{t}</small></span>
+                  </div>
+                ))}
+              </div>
+              <p className="hint sub">Dates reprises du fichier de la guilde (calendrier de l'Almanax).</p>
+            </>
+          )}
         </>
       )}
 
-      {job.resources.length > 0 && (
+      {!guide && rush.length > 0 && (
+        <>
+          <h3 className="section">Rush {lvl} → 200 <span>{fmtN(rush.reduce((s, t) => s + t.count, 0))} crafts</span></h3>
+          <p className="hint">
+            Pour ceux qui achètent tout d'un coup : à chaque palier, la recette qui demande le moins de ressources pour
+            monter. Nombre de crafts calculé avec la formule d'XP du jeu, depuis ton niveau actuel.
+          </p>
+          {rushLink && (
+            <button className="cta" onClick={() => openLink(rushLink)}>
+              <IconLink /> Ouvrir ce rush sur DofusDB
+            </button>
+          )}
+          <div className="list">
+            {rush.map((t, i) => (
+              <div key={t.from} className={`job-tier ${i === 0 ? "is-now" : ""}`}>
+                <div className="job-tier-head">
+                  <strong>Niv. {t.from} → {t.to}</strong>
+                  {i === 0 && <span className="badge gold">tu es ici</span>}
+                  <span className="badge dim">{t.xp} XP / craft</span>
+                </div>
+                <div className="job-recipe">
+                  <span className="job-recipe-name">{fmtN(t.count)}× {t.r.name} <small>niv. {t.r.level}</small></span>
+                  <span className="job-ings">
+                    {t.r.ings.map(([id, q]) => {
+                      const it = data.items[id];
+                      const by = jobName(it?.harvest);
+                      return (
+                        <span key={id} className={`ing ${by ? "harvest" : ""}`} title={by ? `Récolté par : ${by}` : "Drop de monstre ou objet fabriqué"}>
+                          {fmtN(q * t.count)}× {it?.name ?? `#${id}`}
+                        </span>
+                      );
+                    })}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+          <h3 className="section"><IconCart size={14} /> Liste de courses <span>{shopList.length} ressources</span></h3>
+          <button className="ghost own-it" onClick={copyList}><IconCopy size={13} /> {copied ? "Liste copiée !" : "Copier la liste"}</button>
+          <div className="job-pack">
+            <div className="job-pack-group wide">
+              <ul>
+                {shopList.map(([id, n]) => (
+                  <li key={id} className={data.items[id]?.harvest ? "harvest" : ""}>{fmtN(n)}× {data.items[id]?.name ?? `#${id}`}</li>
+                ))}
+              </ul>
+            </div>
+          </div>
+          <p className="hint sub"><span className="ing harvest">vert</span> = ressource récoltable par un métier, le reste vient des monstres ou d'un autre craft.</p>
+        </>
+      )}
+
+      {job.resources.length > 0 && (!guide || mode === "farm") && (
         <>
           <h3 className="section">Ressources <span>{unlocked.length}/{job.resources.length} débloquées</span></h3>
           <div className="list">

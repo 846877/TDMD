@@ -451,3 +451,23 @@ button.small:disabled { opacity: .5; }
 .job-res { cursor: default; }
 .job-res strong small { color: var(--muted); font-family: var(--mono); font-weight: 400; font-size: 11px; }
 .job-spots { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.pre { white-space: pre-line; }
+.seg { display: flex; gap: 4px; padding: 3px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg2); }
+.seg button { flex: 1; padding: 8px 6px; border-radius: 6px; background: none; border: 0; font-size: 12px; color: var(--muted); font-weight: 700; }
+.seg button.on { background: #39ff8814; color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); }
+.job-kv { display: grid; grid-template-columns: 82px 1fr; gap: 8px; font-size: 12.5px; line-height: 1.45; }
+.job-kv em { font-style: normal; font-family: var(--mono); font-size: 10.5px; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); padding-top: 2px; }
+.job-kv.steps span { color: var(--ink); }
+.job-pack { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.job-pack-group { padding: 10px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); }
+.job-pack-group.wide { grid-column: 1 / -1; }
+.job-pack-group strong { font-family: var(--mono); font-size: 11px; color: var(--gold); text-transform: uppercase; letter-spacing: 1px; }
+.job-pack-group ul { margin: 6px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; font-size: 12px; }
+.job-pack-group.wide ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 10px; }
+.job-pack-group li.harvest { color: var(--green); }
+.job-alma { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border: 1px dashed var(--line); border-radius: 6px; color: var(--muted); }
+.job-alma strong { font-size: 12.5px; color: var(--ink); }
+.job-alma.is-today { border-style: solid; border-color: var(--gold); color: var(--gold); background: #39ff880f; }
+.job-alma-row { cursor: default; align-items: flex-start; }
+.job-alma-row .badge { flex-shrink: 0; min-width: 62px; justify-content: center; }
+.section svg { vertical-align: -2px; }

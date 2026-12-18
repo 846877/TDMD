@@ -5,6 +5,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 
 const API = "https://api.dofusdb.fr";
 const PAGE = 50;
+const SKIP_IMAGES = process.argv.includes("--no-images");
 const OUT = new URL("../src/data/jobs.json", import.meta.url);
 const IMG = new URL("../public/jobs/", import.meta.url);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -42,9 +43,10 @@ const MAGES = new Set([44, 48, 62, 63, 64, 74, 75]);
 
 const jobs = (await get("/jobs", { $limit: 50 })).data.filter((j) => j.id !== 1);
 const skills = await getAll("/skills", { "$select[]": ["id", "parentJobId", "gatheredRessourceItem", "levelMin", "name"] });
-const recipes = await getAll("/recipes", {
-  "$select[]": ["id", "resultId", "resultLevel", "resultTypeId", "ingredientIds", "quantities", "jobId", "resultName"],
-});
+const recipes = await getAll("/recipes");
+// Ratio d'XP par type d'objet (le pain rapporte 5 %, un équipement 100 %…).
+const typeRatio = new Map();
+for (const t of await getAll("/item-types", { "$select[]": ["id", "craftXpRatio"] })) typeRatio.set(t.id, t.craftXpRatio);
 
 // Ressources récoltables (et où les trouver en nombre).
 const harvest = new Map(); // itemId -> {job, level}
@@ -77,48 +79,76 @@ const zone = (id) => {
 };
 for (const r of resources) r.spots = r.spots.map(([sa, n]) => ({ zone: zone(sa), n })).filter((s) => s.zone);
 
-// Recettes : on note les ingrédients récoltables (plus faciles à réunir que les drops de monstres).
+// Recettes : ratio d'XP, ingrédients (récoltables ou non, échangeables ou non).
 const itemNames = new Map();
 const all = recipes.map((r) => {
   (r.ingredients ?? []).forEach((it) => it && itemNames.set(it.id, fr(it.name)));
   const ings = r.ingredientIds.map((id, i) => ({ id, q: r.quantities[i] }));
   const hard = ings.filter((g) => !harvest.has(g.id)).length;
-  return { id: r.id, job: r.jobId, level: r.resultLevel, name: fr(r.resultName), ings, hard, qty: ings.reduce((s, g) => s + g.q, 0) };
+  const own = r.result?.craftXpRatio ?? -1;
+  const type = typeRatio.get(r.resultTypeId) ?? -1;
+  const ratio = own > -1 ? own : type > -1 ? type : 100;
+  const tradable = (r.ingredients ?? []).every((it) => it && it.exchangeable !== false);
+  return { id: r.id, item: r.resultId, job: r.jobId, level: r.resultLevel, name: fr(r.resultName), ings, hard, ratio, tradable,
+    qty: ings.reduce((s, g) => s + g.q, 0) };
 }).filter((r) => r.name && r.level > 0);
 
-/** Pour chaque palier de 10 niveaux : les 3 recettes les plus simples du niveau le plus haut accessible. */
-function plan(jobId) {
-  const list = all.filter((r) => r.job === jobId);
+// ---- Moteur d'XP (même formule que l'outil XP Métier de DofusDB) ----
+// XP d'un craft = 20 × niveau recette / (1 + écart^1,1 / 10) × ratio / 100 ; rien au-delà de 100 niveaux d'écart.
+const xpAt = (l) => 10 * l * (l - 1);
+const craftXp = (R, J, ratio) => (J < R || J - R > 100 ? 0 : Math.floor(((20 * R) / (Math.pow(J - R, 1.1) / 10 + 1)) * ratio / 100));
+const slots = (J) => (J < 10 ? 2 : J < 20 ? 3 : Math.min(8, 4 + Math.floor((J - 20) / 20)));
+/** Nombre de crafts pour aller de `from` à `to` avec une seule recette. */
+function crafts(r, from, to) {
+  let xp = xpAt(from), lvl = from, n = 0;
+  const goal = xpAt(to);
+  while (xp < goal) {
+    const g = craftXp(r.level, lvl, r.ratio);
+    if (g <= 0) return Infinity;
+    xp += g; n++;
+    while (lvl < 200 && xp >= xpAt(lvl + 1)) lvl++;
+  }
+  return n;
+}
+
+/** Plan « rush » : par palier de 10 niveaux, la recette qui demande le moins de ressources à acheter. */
+function rush(jobId) {
+  const list = all.filter((r) => r.job === jobId && r.ratio > 0 && r.tradable && r.ings.length > 0);
   const tiers = [];
   for (let from = 1; from < 200; from = from === 1 ? 10 : from + 10) {
-    const usable = list.filter((r) => r.level <= from);
-    if (!usable.length) continue;
-    const best = Math.max(...usable.map((r) => r.level));
-    // Recettes de niveau proche du meilleur (à 5 niveaux près) : on prend les plus simples.
-    const near = usable.filter((r) => r.level >= best - 5)
-      .sort((a, b) => a.hard - b.hard || a.qty - b.qty || a.ings.length - b.ings.length || b.level - a.level)
-      .slice(0, 3);
-    tiers.push({ from, to: from === 1 ? 10 : Math.min(200, from + 10), recipes: near.map((r) => r.id) });
+    const to = from === 1 ? 10 : Math.min(200, from + 10);
+    const ok = list.filter((r) => r.level <= from && r.ings.length <= slots(from));
+    if (!ok.length) continue;
+    const scored = ok.map((r) => ({ r, n: crafts(r, from, to) })).filter((x) => Number.isFinite(x.n));
+    if (!scored.length) continue;
+    const fewest = Math.min(...scored.map((x) => x.n));
+    // Parmi les recettes à moins de 2,5 fois le meilleur nombre de crafts : le moins d'ingrédients au total
+    // (les ressources récoltées comptent moins cher que les drops de monstres).
+    const pick = scored
+      .filter((x) => x.n <= fewest * 2.5)
+      .sort((a, b) => a.n * (a.r.qty + 5 * a.r.hard) - b.n * (b.r.qty + 5 * b.r.hard) || b.r.level - a.r.level)[0];
+    tiers.push({ from, to, recipe: pick.r.id, count: pick.n });
   }
-  return { tiers, count: list.length };
+  return tiers;
 }
 
 const used = new Set();
 const out = { jobs: [], recipes: {}, items: {} };
 for (const j of jobs) {
-  const p = MAGES.has(j.id) ? { tiers: [], count: 0 } : plan(j.id);
-  p.tiers.forEach((t) => t.recipes.forEach((id) => used.add(id)));
+  const list = all.filter((r) => r.job === j.id);
+  const tiers = MAGES.has(j.id) ? [] : rush(j.id);
+  tiers.forEach((t) => used.add(t.recipe));
   out.jobs.push({
     id: j.id,
     name: fr(j.name),
     mage: MAGES.has(j.id),
-    tiers: p.tiers,
-    recipes: p.count,
+    rush: tiers,
+    recipes: MAGES.has(j.id) ? 0 : list.length,
     resources: resources.filter((r) => r.job === j.id).sort((a, b) => a.level - b.level || a.name.localeCompare(b.name)),
   });
 }
 for (const r of all) if (used.has(r.id)) {
-  out.recipes[r.id] = { name: r.name, level: r.level, ings: r.ings.map((g) => [g.id, g.q]) };
+  out.recipes[r.id] = { name: r.name, item: r.item, level: r.level, ratio: r.ratio, ings: r.ings.map((g) => [g.id, g.q]) };
   r.ings.forEach((g) => (out.items[g.id] = { name: itemNames.get(g.id) ?? `#${g.id}`, harvest: harvest.get(g.id)?.job }));
 }
 out.jobs.sort((a, b) => Number(a.mage) - Number(b.mage) || a.name.localeCompare(b.name));
@@ -126,6 +156,7 @@ await writeFile(OUT, JSON.stringify(out));
 console.log(`jobs.json : ${out.jobs.length} métiers, ${Object.keys(out.recipes).length} recettes, ${resources.length} ressources`);
 
 // Images des métiers et des ressources.
+if (SKIP_IMAGES) process.exit(0);
 await mkdir(new URL("res/", IMG), { recursive: true });
 for (const j of jobs) {
   const res = await fetch(`${API}/img/jobs/${j.iconId}.png`);
