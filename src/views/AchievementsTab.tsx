@@ -1,8 +1,9 @@
 import { useMemo, useState } from "react";
 import { IconSearch, IconTrophy } from "../components/Icons";
-import { normalize, type AllData, type GuideTarget } from "../lib/guides";
+import { normalize, type AllData } from "../lib/guides";
+import type { RouteTarget } from "../lib/route";
 
-export function AchievementsTab({ data, open }: { data: AllData; open: (t: GuideTarget) => void }) {
+export function AchievementsTab({ data, overview }: { data: AllData; overview: (t: RouteTarget) => void }) {
   const [search, setSearch] = useState("");
   const [root, setRoot] = useState<number | "all">("all");
 
@@ -53,7 +54,7 @@ export function AchievementsTab({ data, open }: { data: AllData; open: (t: Guide
             <button
               key={a.id}
               className="item"
-              onClick={() => open({ kind: "route", target: "achievement", id: a.id, title: a.name })}
+              onClick={() => overview({ kind: "achievement", id: a.id, title: a.name })}
             >
               <span className="lvl-pill trophy"><IconTrophy size={14} /></span>
               <span className="item-body">

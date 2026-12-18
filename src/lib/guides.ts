@@ -1,13 +1,6 @@
-import { buildRoute, mergeSteps, type GameData } from "./route";
-import type {
-  Achievement,
-  AchievementCategory,
-  Dofus,
-  Guide,
-  Quest,
-  QuestCategory,
-  Zaap,
-} from "./types";
+import { progressStore } from "./progress";
+import { actionsOf, type GameData, type RouteTarget } from "./route";
+import type { Achievement, AchievementCategory, Dofus, Quest, QuestCategory, Zaap } from "./types";
 
 export type AllData = GameData & {
   questList: Quest[];
@@ -45,49 +38,33 @@ export function loadData(): Promise<AllData> {
   return cache;
 }
 
-/** Ce que le lecteur affiche : une quête seule, ou un parcours optimisé. */
-export type GuideTarget =
-  | { kind: "quest"; id: number }
-  | {
-      kind: "route";
-      target: "achievement" | "quest";
-      id: number;
-      title: string;
-      /** Quêtes déjà terminées à l'ouverture du parcours, qu'on saute. */
-      exclude?: number[];
-    };
+/** Nombre total d'actions d'une quête (la démarrer + chaque objectif). */
+export const questTotal = (data: AllData, id: number) => {
+  const q = data.quests.get(id);
+  return q ? actionsOf(q).length : 1;
+};
 
-export function targetKey(t: GuideTarget) {
-  return t.kind === "quest" ? `quest:${t.id}` : `route:${t.target}:${t.id}`;
-}
-
-export function buildGuide(t: GuideTarget, data: AllData, doneQuests: Set<number>): Guide | null {
-  if (t.kind === "route") {
-    return buildRoute({ kind: t.target, id: t.id, title: t.title }, data, doneQuests);
-  }
-  const q = data.quests.get(t.id);
-  return q ? questToGuide(q) : null;
-}
-
-/** Transforme une quête en guide pas à pas : une étape par objectif. */
-export function questToGuide(q: Quest): Guide {
-  const steps: Guide["steps"] = [];
-  if (q.start) {
-    steps.push({
-      title: "Démarrer la quête",
-      text: q.start.npc ? `Parler à ${q.start.npc} pour lancer la quête.` : "Lancer la quête.",
-      pos: q.start.pos,
-      questId: q.id,
-    });
-  }
-  for (const s of q.steps) {
-    for (const o of s.objectives) {
-      steps.push({ title: s.name, detail: s.description, text: o.text, pos: o.pos, questId: q.id });
-    }
-  }
-  return { id: `quest:${q.id}`, title: q.name, subtitle: `Quête niveau ${q.level}`, steps: mergeSteps(steps) };
+/** Le Dofus donné par un succès ou une quête, s'il y en a un (pour afficher son image). */
+export function dofusFor(data: AllData, t: RouteTarget) {
+  return data.dofus.find((d) => (t.kind === "achievement" ? d.fromAchievements : d.fromQuests).includes(t.id));
 }
 
 /** Normalise un texte pour la recherche (sans accents ni majuscules). */
 export const normalize = (s: string) =>
   s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+/**
+ * Coche une quête comme faite. Ses prérequis le sont forcément aussi dans le jeu :
+ * on les coche avec elle (décocher ne touche qu'à la quête elle-même).
+ */
+export function setQuestDone(data: AllData, id: number, done: boolean) {
+  if (!done) return progressStore.setQuestFinished(id, false, questTotal(data, id));
+  const all = new Set<number>();
+  const walk = (q: number) => {
+    if (all.has(q) || !data.quests.has(q)) return;
+    all.add(q);
+    data.quests.get(q)!.needQuests.forEach(walk);
+  };
+  walk(id);
+  progressStore.setQuestsFinished([...all].map((q) => ({ id: q, total: questTotal(data, q) })));
+}

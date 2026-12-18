@@ -1,13 +1,18 @@
 // Calcul des parcours optimisés.
 //
+// La progression est enregistrée PAR QUÊTE (nombre d'actions faites), pas par guide.
+// Un parcours n'est donc jamais "figé" : il est recalculé à partir de l'état des quêtes.
+// Conséquences : on peut suivre plusieurs Dofus en même temps, cocher une quête à la main,
+// fermer l'application… tout reste cohérent.
+//
 // 1. On rassemble tout ce qu'il faut pour un objectif (un Dofus, un succès, une quête) :
 //    les quêtes demandées, les sous-succès, et récursivement les quêtes prérequises.
-// 2. On ordonne ensuite les actions en "entrelaçant" les quêtes comme un joueur
-//    efficace : à chaque instant on choisit, parmi les actions possibles (objectif d'une
-//    quête en cours, ou démarrage d'une quête dont les prérequis sont faits), celle qui
-//    coûte le moins de déplacement depuis la position actuelle, zaaps compris.
+// 2. On ordonne les actions restantes en "entrelaçant" les quêtes comme un joueur
+//    efficace : à chaque instant on choisit, parmi les actions possibles (action suivante
+//    d'une quête en cours, ou démarrage d'une quête dont les prérequis sont faits), celle
+//    qui coûte le moins de déplacement depuis la position actuelle, zaaps compris.
 
-import type { Achievement, Guide, GuideStep, Position, Quest, Zaap } from "./types";
+import type { Achievement, GuideStep, Position, Quest, Zaap } from "./types";
 
 export type GameData = {
   quests: Map<number, Quest>;
@@ -15,14 +20,35 @@ export type GameData = {
   zaaps: Zaap[];
 };
 
-export type RouteTarget = { kind: "achievement" | "quest"; id: number; title: string };
+export type RouteTarget = {
+  kind: "achievement" | "quest";
+  id: number;
+  title: string;
+  /** Pour une quête seule : inclure ou non ses prérequis. */
+  withPrereqs?: boolean;
+};
 
-export type Route = Guide & {
-  questCount: number;
-  /** Cases parcourues estimées (marche + zaaps). */
-  travel: number;
-  /** Objectifs de succès sans quête associée (ex. vaincre un boss), à faire à côté. */
-  extra: string[];
+/** État d'avancement, lu dans le stockage. */
+export type ProgressReader = {
+  /** Nombre d'actions faites dans la quête (début compris). */
+  questDone(id: number): number;
+  isQuestFinished(id: number): boolean;
+  isExtraDone(key: string): boolean;
+};
+
+export type Extra = { key: string; text: string };
+
+export type Route = {
+  id: string;
+  title: string;
+  /** Étapes restantes, la première est l'étape actuelle. */
+  steps: GuideStep[];
+  /** Toutes les quêtes du parcours : terminées d'abord, puis dans l'ordre du parcours. */
+  quests: number[];
+  extras: Extra[];
+  totalActions: number;
+  doneActions: number;
+  questsDone: number;
 };
 
 /** Nombre max de quêtes menées en parallèle (au-delà, ça devient illisible). */
@@ -40,15 +66,47 @@ function travelCost(from: Position | undefined, to: Position | undefined, zaaps:
   return Math.min(walk, viaZaap);
 }
 
+type QAction = { text: string; pos?: Position; title: string; detail?: string };
+
+/** Les actions d'une quête, dans l'ordre : la démarrer, puis chaque objectif. */
+export function questActions(q: Quest): QAction[] {
+  const out: QAction[] = [
+    {
+      title: q.name,
+      text: q.start?.npc ? `Parler à ${q.start.npc} pour lancer la quête.` : "Lancer la quête.",
+      pos: q.start?.pos,
+    },
+  ];
+  for (const s of q.steps) {
+    for (const o of s.objectives) {
+      out.push({
+        title: s.name === q.name ? q.name : `${q.name} · ${s.name}`,
+        detail: s.description,
+        text: o.text,
+        pos: o.pos,
+      });
+    }
+  }
+  return out;
+}
+
+const actionsCache = new WeakMap<Quest, QAction[]>();
+export function actionsOf(q: Quest) {
+  let a = actionsCache.get(q);
+  if (!a) actionsCache.set(q, (a = questActions(q)));
+  return a;
+}
+
 /** Toutes les quêtes nécessaires à la cible, prérequis compris. */
-export function collect(target: RouteTarget, data: GameData, done: Set<number>) {
+export function collect(target: RouteTarget, data: GameData, _progress?: ProgressReader) {
   const quests = new Set<number>();
-  const extra: string[] = [];
+  const extras: Extra[] = [];
   const seenAch = new Set<number>();
 
-  const addQuest = (id: number) => {
-    if (quests.has(id) || done.has(id) || !data.quests.has(id)) return;
+  const addQuest = (id: number, prereqs = true) => {
+    if (quests.has(id) || !data.quests.has(id)) return;
     quests.add(id);
+    if (!prereqs) return;
     for (const p of data.quests.get(id)!.needQuests) addQuest(p);
   };
   const addAch = (id: number) => {
@@ -56,114 +114,97 @@ export function collect(target: RouteTarget, data: GameData, done: Set<number>) 
     seenAch.add(id);
     const a = data.achievements.get(id);
     if (!a) return;
-    for (const o of a.objectives) {
+    a.objectives.forEach((o, i) => {
       if (o.quest) addQuest(o.quest);
       else if (o.achievement) addAch(o.achievement);
-      else if (o.name) extra.push(`${a.name} : ${o.name}`);
-    }
+      else if (o.name) extras.push({ key: `ach:${id}:${i}`, text: o.name === a.name ? o.name : `${a.name} : ${o.name}` });
+    });
   };
 
-  if (target.kind === "quest") addQuest(target.id);
+  if (target.kind === "quest") addQuest(target.id, target.withPrereqs ?? false);
   else addAch(target.id);
-  return { quests, extra };
+  return { quests, extras };
 }
 
-type Action = { quest: Quest; kind: "start" | "objective"; obj?: number; pos?: Position; text: string };
+export function routeId(t: RouteTarget) {
+  return t.kind === "quest" && !t.withPrereqs ? `quest:${t.id}` : `route:${t.kind}:${t.id}`;
+}
 
-export function buildRoute(
-  target: RouteTarget,
-  data: GameData,
-  done: Set<number>,
-  startPos?: Position,
-): Route {
-  const { quests: needed, extra } = collect(target, data, done);
+export function buildRoute(target: RouteTarget, data: GameData, progress: ProgressReader, startPos?: Position): Route {
+  const { quests: needed, extras } = collect(target, data, progress);
+  const total = (id: number) => actionsOf(data.quests.get(id)!).length;
 
-  // État de chaque quête : non démarrée, ou étape en cours + objectifs faits.
-  const state = new Map<number, { step: number; doneObj: Set<number> } | "todo" | "done">();
-  for (const id of needed) state.set(id, "todo");
+  // Avancement de chaque quête (nombre d'actions faites).
+  const doneCount = new Map<number, number>();
+  const finishedAtStart = new Set<number>();
+  let totalActions = 0;
+  let doneActions = 0;
+  for (const id of needed) {
+    const n = total(id);
+    const d = progress.isQuestFinished(id) ? n : Math.min(progress.questDone(id), n);
+    doneCount.set(id, d);
+    totalActions += n;
+    doneActions += d;
+    if (d >= n) finishedAtStart.add(id);
+  }
+  for (const e of extras) {
+    totalActions++;
+    if (progress.isExtraDone(e.key)) doneActions++;
+  }
 
-  const finished = (id: number) => done.has(id) || state.get(id) === "done" || !needed.has(id);
-  const active = () => [...state.entries()].filter(([, s]) => typeof s === "object").length;
+  const finished = (id: number) => !needed.has(id) || progress.isQuestFinished(id) || doneCount.get(id)! >= total(id);
 
-  const steps: GuideStep[] = [];
+  const raw: GuideStep[] = [];
+  const order: number[] = [];
   let pos = startPos;
-  let travel = 0;
   let lastQuest = -1;
 
-  for (let guard = 0; guard < 20000; guard++) {
-    const candidates: Action[] = [];
-    for (const [id, s] of state) {
-      const q = data.quests.get(id)!;
-      if (s === "done") continue;
-      if (s === "todo") {
-        if (active() >= MAX_ACTIVE) continue;
-        if (!q.needQuests.every(finished)) continue;
-        candidates.push({ quest: q, kind: "start", pos: q.start?.pos, text: q.start?.npc ? `Parler à ${q.start.npc} pour lancer la quête.` : "Lancer la quête." });
-        continue;
-      }
-      const step = q.steps[s.step];
-      step?.objectives.forEach((o, i) => {
-        if (!s.doneObj.has(i)) candidates.push({ quest: q, kind: "objective", obj: i, pos: o.pos, text: o.text });
-      });
-    }
-    if (candidates.length === 0) break;
+  for (let guard = 0; guard < 30000; guard++) {
+    let active = 0;
+    for (const [id, d] of doneCount) if (d > 0 && d < total(id)) active++;
 
-    // Le moins de déplacement possible ; à égalité, on continue la même quête,
-    // puis on préfère les quêtes de plus bas niveau.
-    let best = candidates[0];
+    let best: { id: number; a: QAction } | null = null;
     let bestScore = Infinity;
-    for (const c of candidates) {
+    for (const [id, d] of doneCount) {
+      const q = data.quests.get(id)!;
+      const acts = actionsOf(q);
+      if (d >= acts.length) continue;
+      if (d === 0 && (active >= MAX_ACTIVE || !q.needQuests.every(finished))) continue;
+      const a = acts[d];
+      // Le moins de déplacement possible ; à égalité, on continue la même quête,
+      // on finit avant de commencer autre chose, puis on préfère les bas niveaux.
       const score =
-        travelCost(pos, c.pos, data.zaaps) +
-        (c.quest.id === lastQuest ? -0.5 : 0) +
-        c.quest.level * 0.01 +
-        (c.kind === "start" ? 0.3 : 0); // finir avant de commencer autre chose
+        travelCost(pos, a.pos, data.zaaps) + (id === lastQuest ? -0.5 : 0) + q.level * 0.01 + (d === 0 ? 0.3 : 0);
       if (score < bestScore) {
         bestScore = score;
-        best = c;
+        best = { id, a };
       }
     }
+    if (!best) break;
 
-    const q = best.quest;
-    const s = state.get(q.id)!;
-    let title = q.name;
-    let detail: string | undefined;
-    if (best.kind === "start") {
-      state.set(q.id, { step: 0, doneObj: new Set() });
-      if (q.steps.length === 0) state.set(q.id, "done");
-    } else if (typeof s === "object") {
-      const step = q.steps[s.step];
-      title = `${q.name} · ${step.name}`;
-      detail = step.description;
-      s.doneObj.add(best.obj!);
-      if (s.doneObj.size >= step.objectives.length) {
-        s.step++;
-        s.doneObj = new Set();
-        if (s.step >= q.steps.length) state.set(q.id, "done");
-      }
-    }
-    travel += travelCost(pos, best.pos, data.zaaps);
-    if (best.pos) pos = best.pos;
-    lastQuest = q.id;
-    steps.push({ title, detail, text: best.text, pos: best.pos, questId: q.id });
+    doneCount.set(best.id, doneCount.get(best.id)! + 1);
+    if (!order.includes(best.id)) order.push(best.id);
+    if (best.a.pos) pos = best.a.pos;
+    lastQuest = best.id;
+    raw.push({ title: best.a.title, detail: best.a.detail, text: best.a.text, pos: best.a.pos, questId: best.id, advance: 1 });
   }
 
-  // Quêtes jamais démarrables (prérequis introuvables dans les données) : on le signale.
-  for (const [id, s] of state) {
-    if (s === "todo") extra.push(`Quête « ${data.quests.get(id)!.name} » : prérequis non trouvés dans les données.`);
+  // Quêtes jamais démarrables (prérequis introuvables dans les données) : à la fin de la liste.
+  for (const [id, d] of doneCount) if (d < total(id) && !order.includes(id)) order.push(id);
+  for (const e of extras) {
+    if (!progress.isExtraDone(e.key)) raw.push({ title: "Objectif de succès", text: e.text, extraKey: e.key });
   }
-  for (const e of extra) steps.push({ title: "À faire en plus", text: e });
 
-  const merged = mergeSteps(steps);
-
+  const doneFirst = [...finishedAtStart].sort((a, b) => data.quests.get(a)!.level - data.quests.get(b)!.level);
   return {
-    id: `route:${target.kind}:${target.id}`,
+    id: routeId(target),
     title: target.title,
-    subtitle: `${needed.size} quêtes · ${merged.length} étapes`,
-    steps: merged,
-    questCount: needed.size,
-    travel,
-    extra,
+    steps: mergeSteps(raw),
+    quests: [...doneFirst, ...order],
+    extras,
+    totalActions,
+    doneActions,
+    questsDone: finishedAtStart.size,
   };
 }
 
@@ -181,7 +222,28 @@ export function mergeSteps(steps: GuideStep[]): GuideStep[] {
       prev.lines = lines;
       prev.title = st.title;
       prev.detail = st.detail ?? prev.detail;
+      prev.advance = (prev.advance ?? 1) + (st.advance ?? 1);
     } else merged.push({ ...st });
   }
   return merged;
+}
+
+/** Avancement d'une cible sans calculer l'ordre du parcours (rapide, pour les listes). */
+export function targetProgress(target: RouteTarget, data: GameData, progress: ProgressReader) {
+  const { quests, extras } = collect(target, data, progress);
+  let total = 0;
+  let done = 0;
+  let questsDone = 0;
+  for (const id of quests) {
+    const n = actionsOf(data.quests.get(id)!).length;
+    const d = progress.isQuestFinished(id) ? n : Math.min(progress.questDone(id), n);
+    total += n;
+    done += d;
+    if (d >= n) questsDone++;
+  }
+  for (const e of extras) {
+    total++;
+    if (progress.isExtraDone(e.key)) done++;
+  }
+  return { quests: quests.size, questsDone, pct: total ? Math.round((done / total) * 100) : 0 };
 }

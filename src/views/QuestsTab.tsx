@@ -1,14 +1,16 @@
 import { useMemo, useState, useSyncExternalStore } from "react";
-import { IconCheck, IconPin, IconSearch } from "../components/Icons";
-import { normalize, type AllData, type GuideTarget } from "../lib/guides";
+import { IconCheck, IconPin, IconPlay, IconSearch } from "../components/Icons";
+import { normalize, questTotal, setQuestDone, type AllData } from "../lib/guides";
 import { progressStore } from "../lib/progress";
+import type { RouteTarget } from "../lib/route";
 
-export function QuestsTab({ data, open }: { data: AllData; open: (t: GuideTarget) => void }) {
+export function QuestsTab({ data, follow }: { data: AllData; follow: (t: RouteTarget) => void }) {
   const [search, setSearch] = useState("");
   const [maxLevel, setMaxLevel] = useState(200);
   const [category, setCategory] = useState<number | "all">("all");
   const [hideDone, setHideDone] = useState(false);
-  useSyncExternalStore(progressStore.subscribe, () => progressStore.profile());
+  const profile = useSyncExternalStore(progressStore.subscribe, () => progressStore.profile());
+  const reader = progressStore.reader();
 
   const filtered = useMemo(() => {
     const s = normalize(search.trim());
@@ -17,10 +19,12 @@ export function QuestsTab({ data, open }: { data: AllData; open: (t: GuideTarget
         q.level <= maxLevel &&
         (category === "all" || q.category === category) &&
         (!s || normalize(q.name).includes(s)) &&
-        (!hideDone || !progressStore.get(`quest:${q.id}`).done),
+        (!hideDone || !reader.isQuestFinished(q.id)),
     );
-  }, [data, search, maxLevel, category, hideDone, progressStore.profile()]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, search, maxLevel, category, hideDone, profile.progress]);
 
+  const doneCount = data.questList.filter((q) => reader.isQuestFinished(q.id)).length;
   const cats = Object.entries(data.questCategories).sort((a, b) => a[1].order - b[1].order);
 
   return (
@@ -43,22 +47,30 @@ export function QuestsTab({ data, open }: { data: AllData; open: (t: GuideTarget
         <input type="checkbox" checked={hideDone} onChange={(e) => setHideDone(e.target.checked)} />
         Masquer les quêtes terminées
       </label>
-      <small className="muted">{filtered.length} quêtes</small>
+      <small className="muted">{filtered.length} quêtes affichées · {doneCount} terminées au total</small>
       <div className="list">
         {filtered.slice(0, 150).map((q) => {
-          const p = progressStore.get(`quest:${q.id}`);
+          const total = questTotal(data, q.id);
+          const finished = reader.isQuestFinished(q.id);
+          const d = Math.min(reader.questDone(q.id), total);
           return (
-            <button key={q.id} className={`item ${p.done ? "is-done" : ""}`} onClick={() => open({ kind: "quest", id: q.id })}>
-              <span className="lvl-pill">{q.level}</span>
-              <span className="item-body">
-                <strong>{q.name}</strong>
-                <small>
-                  {data.questCategories[q.category]?.name}
-                  {q.start?.pos && <> · <IconPin size={11} /> {q.start.pos.x},{q.start.pos.y}</>}
-                </small>
-              </span>
-              {p.done ? <span className="badge ok"><IconCheck size={12} /></span> : p.step > 0 ? <span className="badge">En cours</span> : null}
-            </button>
+            <div key={q.id} className={`check-row ${finished ? "is-done" : ""}`}>
+              <label className="check-hit" title="Marquer comme faite">
+                <input type="checkbox" checked={finished} onChange={(e) => setQuestDone(data, q.id, e.target.checked)} />
+                <span className="box"><IconCheck size={12} /></span>
+              </label>
+              <button className="row-main" onClick={() => follow({ kind: "quest", id: q.id, title: q.name })}>
+                <span className="item-body">
+                  <strong>{q.name}</strong>
+                  <small>
+                    Niv. {q.level} · {data.questCategories[q.category]?.name}
+                    {q.start?.pos && <> · <IconPin size={11} /> {q.start.pos.x},{q.start.pos.y}</>}
+                  </small>
+                </span>
+                {!finished && d > 0 && <span className="badge gold">{d}/{total}</span>}
+                <IconPlay size={16} />
+              </button>
+            </div>
           );
         })}
         {filtered.length > 150 && <small className="muted center">Affine la recherche pour voir les autres quêtes.</small>}

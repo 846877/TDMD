@@ -1,49 +1,67 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
-import { IconBack, IconCheck, IconCopy, IconPin } from "../components/Icons";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { IconBack, IconCheck, IconCopy, IconList, IconPin } from "../components/Icons";
+import { TargetIcon } from "../components/TargetIcon";
+import { questTotal, type AllData } from "../lib/guides";
 import { progressStore } from "../lib/progress";
-import type { Guide } from "../lib/types";
+import { buildRoute } from "../lib/route";
 
-export function GuideView({ guide, onBack }: { guide: Guide; onBack?: () => void }) {
-  const { step: saved, done } = useSyncExternalStore(progressStore.subscribe, () => progressStore.get(guide.id));
+/** Le guide pas à pas d'un parcours suivi (onglet "En cours"). */
+export function GuideView({
+  data,
+  guideId,
+  onBack,
+  onOverview,
+}: {
+  data: AllData;
+  guideId: string;
+  onBack: () => void;
+  onOverview: () => void;
+}) {
+  const profile = useSyncExternalStore(progressStore.subscribe, () => progressStore.profile());
+  const active = profile.active.find((a) => a.id === guideId);
   const [copied, setCopied] = useState(false);
-  const last = guide.steps.length - 1;
-  const index = Math.min(saved, last);
-  const step = guide.steps[index];
-  const pct = Math.round(((done ? last + 1 : index) / guide.steps.length) * 100);
 
-  const goTo = (i: number) => {
-    const next = Math.max(0, Math.min(i, last));
-    // Quand on passe la dernière étape d'une quête, on la note comme terminée
-    // (utile pour les parcours : elle ne sera plus proposée ailleurs).
-    if (next > index) {
-      for (let k = index; k < next; k++) {
-        const qid = guide.steps[k].questId;
-        if (qid !== undefined && !guide.steps.slice(k + 1).some((s) => s.questId === qid)) {
-          progressStore.set(`quest:${qid}`, 0, true);
-        }
-      }
+  // Recalculé à chaque validation, à partir de l'état réel des quêtes.
+  const route = useMemo(
+    () => (active ? buildRoute(active.target, data, progressStore.reader(), active.lastPos) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [active?.target, data, profile.progress],
+  );
+
+  const step = route?.steps[0];
+  const reader = progressStore.reader();
+
+  const validate = () => {
+    if (!step) return;
+    if (step.extraKey) {
+      progressStore.advance(guideId, [{ key: step.extraKey, step: 1, done: true }], step.pos);
+    } else if (step.questId !== undefined) {
+      const total = questTotal(data, step.questId);
+      const n = Math.min(reader.questDone(step.questId) + (step.advance ?? 1), total);
+      progressStore.advance(guideId, [{ key: `quest:${step.questId}`, step: n, done: n >= total }], step.pos);
     }
-    progressStore.set(guide.id, next, false);
     setCopied(false);
   };
-  const finish = () => {
-    const qid = step.questId;
-    if (qid !== undefined) progressStore.set(`quest:${qid}`, 0, true);
-    progressStore.set(guide.id, last, true);
+  const back = () => {
+    progressStore.undo(guideId);
+    setCopied(false);
   };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement).tagName === "INPUT") return;
-      if (e.key === "ArrowRight") goTo(index + 1);
-      if (e.key === "ArrowLeft") goTo(index - 1);
+      if (e.key === "ArrowRight" || e.key === "Enter") validate();
+      if (e.key === "ArrowLeft") back();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   });
 
+  if (!active || !route) return null;
+
+  const pct = route.totalActions ? Math.round((route.doneActions / route.totalActions) * 100) : 0;
   const copyTravel = async () => {
-    if (!step.pos) return;
+    if (!step?.pos) return;
     try {
       await navigator.clipboard.writeText(`/travel ${step.pos.x},${step.pos.y}`);
       setCopied(true);
@@ -52,60 +70,88 @@ export function GuideView({ guide, onBack }: { guide: Guide; onBack?: () => void
     }
   };
 
-  const lines = step.lines ?? [step.text];
-  const [questName, stepName] = (step.title ?? "").split(" · ");
+  // Où en est la quête de l'étape actuelle.
+  const q = step?.questId !== undefined ? data.quests.get(step.questId) : undefined;
+  const qTotal = q ? questTotal(data, q.id) : 0;
+  const qDone = q ? Math.min(reader.questDone(q.id), qTotal) : 0;
+  const stepName = step?.title?.split(" · ")[1];
 
   return (
     <div className="guide">
       <header className="guide-head">
-        {onBack && (
-          <button className="ghost icon" onClick={onBack} aria-label="Retour"><IconBack /></button>
-        )}
+        <button className="ghost icon" onClick={onBack} aria-label="Retour aux guides en cours"><IconBack /></button>
+        <TargetIcon data={data} target={active.target} size={34} />
         <div className="guide-title">
-          <h2>{guide.title}</h2>
-          {guide.subtitle && <small>{guide.subtitle}</small>}
+          <h2>{active.target.title}</h2>
+          <small>{route.questsDone}/{route.quests.length} quêtes terminées</small>
         </div>
         <div className="ring" style={{ "--p": `${pct}%` } as React.CSSProperties}><span>{pct}%</span></div>
       </header>
-
       <div className="progress"><div style={{ width: `${pct}%` }} /></div>
-      <div className="step-count">
-        Étape <b>{index + 1}</b> sur {guide.steps.length}
-        {done && <span className="badge ok"><IconCheck size={12} /> Terminé</span>}
-      </div>
 
-      <section className="step-card" key={index}>
-        {questName && <div className="quest-name">{questName}</div>}
-        {stepName && stepName !== questName && <div className="step-name">{stepName}</div>}
-        <ul className="actions">
-          {lines.map((l, i) => <li key={i}>{l}</li>)}
-        </ul>
-        {step.detail && <p className="detail">{step.detail}</p>}
-      </section>
-
-      {step.pos ? (
-        <div className="where">
-          <IconPin />
-          <div className="coords">
-            <b>[{step.pos.x}, {step.pos.y}]</b>
-            {step.pos.zone && <small>{step.pos.zone}</small>}
-          </div>
-          <button className={copied ? "copy done" : "copy"} onClick={copyTravel}>
-            {copied ? <><IconCheck /> Copié</> : <><IconCopy /> /travel</>}
-          </button>
+      {!step ? (
+        <div className="tab placeholder">
+          <IconCheck size={40} />
+          <h3>Parcours terminé</h3>
+          <p>Tout est fait pour {active.target.title}. Bravo !</p>
         </div>
       ) : (
-        <div className="where empty">Pas de position précise pour cette étape.</div>
+        <>
+          {q && (
+            <div className="quest-status">
+              <div>
+                <span className="label">Quête en cours</span>
+                <b>{q.name}</b>
+              </div>
+              <span className="badge gold">{qDone}/{qTotal}</span>
+            </div>
+          )}
+
+          <section className="step-card" key={`${step.questId}-${qDone}-${step.extraKey}`}>
+            {stepName && <div className="quest-name">{stepName}</div>}
+            {step.extraKey && <div className="quest-name">Objectif de succès</div>}
+            <ul className="actions">
+              {(step.lines ?? [step.text]).map((l, i) => <li key={i}>{l}</li>)}
+            </ul>
+            {step.detail && <p className="detail">{step.detail}</p>}
+          </section>
+
+          {step.pos ? (
+            <div className="where">
+              <IconPin />
+              <div className="coords">
+                <b>[{step.pos.x}, {step.pos.y}]</b>
+                {step.pos.zone && <small>{step.pos.zone}</small>}
+              </div>
+              <button className={copied ? "copy done" : "copy"} onClick={copyTravel}>
+                {copied ? <><IconCheck /> Copié</> : <><IconCopy /> /travel</>}
+              </button>
+            </div>
+          ) : (
+            <div className="where empty">Pas de position précise pour cette étape.</div>
+          )}
+
+          <footer className="nav">
+            <button onClick={back} disabled={active.undo.length === 0}>Précédent</button>
+            <button className="primary" onClick={validate}><IconCheck size={15} /> Fait, suivant</button>
+          </footer>
+
+          {route.steps.length > 1 && (
+            <div className="upcoming">
+              <span className="label">Ensuite</span>
+              {route.steps.slice(1, 4).map((s, i) => (
+                <div key={i} className="up-row">
+                  <span className="up-text">{s.lines?.[0] ?? s.text}</span>
+                  {s.pos && <span className="up-pos">[{s.pos.x},{s.pos.y}]</span>}
+                </div>
+              ))}
+              <span className="muted small">Encore {route.steps.length - 1} étapes après celle-ci.</span>
+            </div>
+          )}
+        </>
       )}
 
-      <footer className="nav">
-        <button onClick={() => goTo(index - 1)} disabled={index === 0}>Précédent</button>
-        {index < last ? (
-          <button className="primary" onClick={() => goTo(index + 1)}>Suivant</button>
-        ) : (
-          <button className="primary" onClick={finish} disabled={done}>Terminer</button>
-        )}
-      </footer>
+      <button className="link-btn" onClick={onOverview}><IconList size={14} /> Vue d'ensemble et quêtes à cocher</button>
     </div>
   );
 }

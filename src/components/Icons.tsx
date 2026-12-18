@@ -50,3 +50,5 @@ export function dofusColor(name: string) {
   ];
   return table.find(([k]) => n.includes(k))?.[1] ?? "#c9a45c";
 }
+export const IconX = ({ size = 16 }: P) => svg(size, <path d="M6 6l12 12M18 6L6 18" />);
+export const IconList = ({ size = 16 }: P) => svg(size, <><path d="M9 6h11M9 12h11M9 18h11" /><path d="M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2" /></>);

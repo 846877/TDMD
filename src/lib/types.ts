@@ -73,6 +73,10 @@ export type GuideStep = {
   pos?: Position;
   /** Quête concernée (dans un parcours qui mélange plusieurs quêtes). */
   questId?: number;
+  /** Nombre d'actions de la quête validées en passant cette étape. */
+  advance?: number;
+  /** Objectif de succès (hors quête) validé en passant cette étape. */
+  extraKey?: string;
 };
 
 export type Guide = {
