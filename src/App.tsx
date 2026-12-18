@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { UpdateBanner } from "./components/UpdateBanner";
+import { UpdateBanner, VersionBar } from "./components/UpdateBanner";
 import { IconEgg, IconGuild, IconHammer, IconMinimize, IconPlay, IconScroll, IconTrophy } from "./components/Icons";
 import { GuildTab } from "./views/GuildTab";
 import { guildStore } from "./lib/guildStore";
@@ -206,6 +206,7 @@ export default function App() {
       <main className="content" ref={contentRef}>
         <ErrorBoundary onReset={() => setUi({ tab: "current", guide: null, overview: null, quests: [] })}>{content}</ErrorBoundary>
       </main>
+      <VersionBar />
     </div>
   );
 }

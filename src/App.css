@@ -407,3 +407,7 @@ button.small:disabled { opacity: .5; }
   border: 1px solid var(--gold); border-radius: 6px; background: #39ff8812; font-size: 12px; color: var(--gold); }
 .role.rank { color: #ffb36b; border-color: #ffb36b80; background: #ff8a3c14; text-transform: none; }
 .rank-input { flex: 1; min-width: 0; padding: 4px 8px; font-size: 12px; }
+.version-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 12px 6px;
+  border-top: 1px solid var(--line); font-family: var(--mono); font-size: 10.5px; color: var(--muted); }
+.version-bar .link-btn { font-size: 10.5px; padding: 0; }
+.version-bar .msg { color: var(--gold); }
