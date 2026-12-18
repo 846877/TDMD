@@ -1,5 +1,5 @@
 import { progressStore } from "./progress";
-import { actionsOf, type GameData, type RouteTarget } from "./route";
+import { actionsOf, targetKey, type GameData, type GuidePrereq, type GuideStepRef, type OfficialGuide, type RouteTarget } from "./route";
 import type { Achievement, AchievementCategory, Dofus, Quest, QuestCategory, Zaap } from "./types";
 
 export type AllData = GameData & {
@@ -21,17 +21,59 @@ export function loadData(): Promise<AllData> {
     import("../data/achievement-categories.json"),
     import("../data/dofus.json"),
     import("../data/zaaps.json"),
-  ]).then(([q, qc, a, ac, d, z]) => {
+    import("../data/dofus-guides.json"),
+  ]).then(([q, qc, a, ac, d, z, g]) => {
     const questList = (q.default as Quest[]).sort((x, y) => x.level - y.level || x.name.localeCompare(y.name));
     const achievementList = a.default as Achievement[];
+    const dofus = (d.default as Dofus[]).sort((x, y) => x.level - y.level);
+    const targetOf = (x: Dofus): RouteTarget | null =>
+      x.fromAchievements[0] ? { kind: "achievement", id: x.fromAchievements[0], title: x.name }
+        : x.fromQuests[0] ? { kind: "quest", id: x.fromQuests[0], title: x.name, withPrereqs: true } : null;
+    const guides = new Map<string, OfficialGuide>();
+    // Entrées du guide en jeu qui ne sont pas des objets (ex. Réunification) : ajoutées comme pseudo-Dofus.
+    for (const [id, v] of Object.entries(g.default as Record<string, unknown>)) {
+      const e = v as { name?: string; level?: number; target?: { achievement?: number; quest?: number } };
+      if (!e?.name || dofus.some((x) => x.id === Number(id))) continue;
+      dofus.push({ id: Number(id), name: e.name, level: e.level ?? 200,
+        fromAchievements: e.target?.achievement ? [e.target.achievement] : [], fromQuests: e.target?.quest ? [e.target.quest] : [] } as Dofus);
+    }
+    dofus.sort((x, y) => x.level - y.level);
+    // Dofus sans source dans les données : le guide en jeu indique le succès (ou la quête) qui le donne.
+    for (const [id, v] of Object.entries(g.default as Record<string, unknown>)) {
+      const t = (v as { target?: { achievement?: number; quest?: number } })?.target;
+      const dof = dofus.find((x) => x.id === Number(id));
+      if (!t || !dof || dof.fromAchievements.length + dof.fromQuests.length > 0) continue;
+      if (t.achievement) dof.fromAchievements = [t.achievement];
+      else if (t.quest) dof.fromQuests = [t.quest];
+    }
+    type Raw = { target?: { achievement?: number; quest?: number }; prereqs?: { quest?: number; dofus?: number; achievement?: number }[]; steps?: GuideStepRef[] };
+    for (const [id, v] of Object.entries(g.default as unknown as Record<string, Raw>)) {
+      const dof = dofus.find((x) => x.id === Number(id));
+      const t = dof && targetOf(dof);
+      if (!t || typeof v !== "object") continue;
+      const list: GuidePrereq[] = [];
+      for (const p of v.prereqs ?? []) {
+        if (p.quest) list.push({ quest: p.quest });
+        else if (p.achievement) {
+          const a = achievementList.find((x) => x.id === p.achievement);
+          if (a) list.push({ achievement: a.id, target: { kind: "achievement", id: a.id, title: a.name } });
+        } else if (p.dofus) {
+          const pd = dofus.find((x) => x.id === p.dofus);
+          const pt = pd && targetOf(pd);
+          if (pt) list.push({ dofus: p.dofus, target: pt });
+        }
+      }
+      guides.set(targetKey(t), { prereqs: list, steps: v.steps ?? [] });
+    }
     return {
+      guides,
       questList,
       quests: new Map(questList.map((x) => [x.id, x])),
       questCategories: qc.default as Record<number, QuestCategory>,
       achievementList,
       achievements: new Map(achievementList.map((x) => [x.id, x])),
       achievementCategories: ac.default as Record<number, AchievementCategory>,
-      dofus: (d.default as Dofus[]).sort((x, y) => x.level - y.level),
+      dofus,
       zaaps: z.default as Zaap[],
     };
   });

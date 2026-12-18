@@ -1,9 +1,10 @@
 import { useMemo, useState, useSyncExternalStore } from "react";
-import { IconBack, IconCheck, IconNext, IconPin, IconPlay } from "../components/Icons";
+import { IconBack, IconCheck, IconNext, IconPin, IconPlay, IconTrophy } from "../components/Icons";
 import { TargetIcon } from "../components/TargetIcon";
 import { dofusFor, questTotal, setQuestDone, type AllData } from "../lib/guides";
 import { progressStore } from "../lib/progress";
-import { buildRoute, routeId, type RouteTarget } from "../lib/route";
+import { buildRoute, collect, routeId, targetKey, targetProgress, type RouteTarget } from "../lib/route";
+import { DofusImage } from "../components/TargetIcon";
 
 /** Vue d'ensemble d'un Dofus, d'un succès ou d'une quête : tout ce qu'il faut faire, à cocher. */
 export function OverviewView({
@@ -12,28 +13,96 @@ export function OverviewView({
   onBack,
   onFollow,
   openQuest,
+  openTarget,
 }: {
   data: AllData;
   target: RouteTarget;
   onBack: () => void;
   onFollow: (id: string) => void;
   openQuest: (id: number) => void;
+  openTarget: (t: RouteTarget) => void;
 }) {
   const profile = useSyncExternalStore(progressStore.subscribe, () => progressStore.profile());
-  const [showDone, setShowDone] = useState(false);
   const route = useMemo(() => buildRoute(target, data, progressStore.reader()), [target, data, profile.progress]);
   const id = routeId(target);
   const active = profile.active.some((a) => a.id === id);
   const pct = route.totalActions ? Math.round((route.doneActions / route.totalActions) * 100) : 0;
   const reader = progressStore.reader();
 
-  const todo = route.quests.filter((q) => !reader.isQuestFinished(q) && reader.questDone(q) < questTotal(data, q));
-  const done = route.quests.filter((q) => !todo.includes(q));
-  const prereqTodo = todo.filter((q) => !route.direct.has(q));
-  const mainTodo = todo.filter((q) => route.direct.has(q));
+  const isDone = (q: number) => reader.isQuestFinished(q) || reader.questDone(q) >= questTotal(data, q);
   const kindLabel = dofusFor(data, target) ? "Dofus" : target.kind === "achievement" ? "succès" : "parcours";
-  const extrasTodo = route.extras.filter((e) => !reader.isExtraDone(e.key));
-  const extrasDone = route.extras.filter((e) => reader.isExtraDone(e.key));
+  // Objectifs des succès de l'objectif lui-même (ceux d'un Dofus prérequis sont comptés dans sa carte).
+  const ownExtras = route.extras.filter((e) => route.achs.has(Number(e.key.split(":")[1])));
+  const extrasTodo = ownExtras.filter((e) => !reader.isExtraDone(e.key));
+  const extrasDone = ownExtras.filter((e) => reader.isExtraDone(e.key));
+  const guide = data.guides?.get(targetKey(target));
+  const officialList = guide?.prereqs.length ? guide.prereqs : undefined;
+
+  // Regroupe les quêtes comme le guide du jeu : prérequis, puis une étape par succès.
+  const layout = useMemo(() => {
+    const inRoute = new Set(route.quests);
+    // Quêtes apportées par un Dofus prérequis : affichées sous forme d'une seule ligne.
+    const dofusQuests = new Set<number>();
+    for (const p of officialList ?? []) {
+      if ("target" in p) for (const q of collect(p.target, data).quests) if (route.official.has(q)) dofusQuests.add(q);
+    }
+    // Chaque quête prérequise officielle, avec les quêtes qu'il faut faire avant elle.
+    const official = (officialList ?? []).flatMap((p) => {
+      if (!("quest" in p)) return [];
+      const before = route.quests.filter((q) => q !== p.quest && route.official.has(q) && !dofusQuests.has(q) &&
+        collect({ kind: "quest", id: p.quest, title: "", withPrereqs: true }, data).quests.has(q));
+      return [{ id: p.quest, before }];
+    });
+    const rest = route.quests.filter((q) => !route.official.has(q));
+    const qa = new Map<number, number[]>();
+    for (const a of data.achievementList) for (const o of a.objectives) if (o.quest && inRoute.has(o.quest)) qa.set(o.quest, [...(qa.get(o.quest) ?? []), a.id]);
+    const size = (a: number) => data.achievements.get(a)!.objectives.filter((o) => o.quest && inRoute.has(o.quest)).length;
+    type Step = { key: string; title: string; kind: "succès" | "quête"; quests: number[] };
+    const loose: number[] = [];
+    let steps: Step[];
+    if (guide?.steps.length) {
+      // Ordre et contenu exacts du guide en jeu.
+      const taken = new Set<number>();
+      steps = guide.steps.map((st) => {
+        if ("quest" in st) {
+          taken.add(st.quest);
+          return { key: `q${st.quest}`, title: data.quests.get(st.quest)?.name ?? `Quête ${st.quest}`, kind: "quête" as const, quests: [st.quest] };
+        }
+        const a = data.achievements.get(st.achievement)!;
+        const qs = a.objectives.map((o) => o.quest).filter((q): q is number => !!q && inRoute.has(q) && !taken.has(q));
+        qs.forEach((q) => taken.add(q));
+        return { key: `a${a.id}`, title: a.name, kind: "succès" as const, quests: qs };
+      });
+      // Le reste de l'objectif (parties non visibles sur les captures du jeu) : regroupé par succès, à la suite.
+      const extra = new Map<number, number[]>();
+      for (const q of rest) {
+        if (taken.has(q)) continue;
+        const pick = (qa.get(q) ?? []).find((a) => route.achs.has(a));
+        if (pick === undefined) loose.push(q);
+        else extra.set(pick, [...(extra.get(pick) ?? []), q]);
+      }
+      for (const [a, qs] of extra) steps.push({ key: `a${a}`, title: data.achievements.get(a)!.name, kind: "succès", quests: qs });
+    } else {
+      const groups = new Map<number, number[]>();
+      for (const q of rest) {
+        const c = qa.get(q) ?? [];
+        const pick = c.find((a) => route.achs.has(a)) ?? [...c].sort((x, y) => size(y) - size(x) || x - y)[0];
+        if (pick === undefined) loose.push(q);
+        else groups.set(pick, [...(groups.get(pick) ?? []), q]);
+      }
+      const minLvl = (qs: number[]) => Math.min(...qs.map((q) => data.quests.get(q)!.level));
+      steps = [...groups.entries()]
+        .map(([a, qs]) => ({ key: `a${a}`, title: data.achievements.get(a)!.name, kind: "succès" as const, quests: qs, id: a }))
+        .sort((x, y) => minLvl(x.quests) - minLvl(y.quests) || (x.id === target.id ? 1 : y.id === target.id ? -1 : x.id - y.id));
+    }
+    return { official, loose, steps };
+  }, [route, data, officialList, target.id]);
+
+  const [hideDone, setHideDone] = useState(false);
+  const [openPre, setOpenPre] = useState<Set<number>>(new Set());
+  const [closed, setClosed] = useState<Set<string>>(new Set());
+  const visible = (qs: number[]) => (hideDone ? qs.filter((q) => !isDone(q)) : qs);
+  const sortTodoFirst = (qs: number[]) => [...qs].sort((a, b) => Number(isDone(a)) - Number(isDone(b)));
 
   const follow = () => {
     progressStore.addActive(id, target);
@@ -77,7 +146,7 @@ export function OverviewView({
           <h2>{target.title}</h2>
           <small>
             {route.questsDone}/{route.quests.length} quêtes
-            {route.extras.length > 0 && ` · ${extrasDone.length}/${route.extras.length} objectifs`}
+            {ownExtras.length > 0 && ` · ${extrasDone.length}/${ownExtras.length} objectifs`}
           </small>
         </div>
         <div className="ring" style={{ "--p": `${pct}%` } as React.CSSProperties}><span>{pct}%</span></div>
@@ -89,45 +158,100 @@ export function OverviewView({
       </button>
       <p className="hint">Coche ce que tu as déjà fait dans le jeu : le guide le sautera automatiquement.</p>
 
-      {prereqTodo.length > 0 && (
+      <label className="hide-done">
+        <input type="checkbox" checked={hideDone} onChange={(e) => setHideDone(e.target.checked)} /> Masquer les quêtes faites
+      </label>
+
+      {(officialList?.length || layout.loose.length > 0) && (
         <>
-          <h3 className="section prereq">Prérequis, à faire avant <span>{prereqTodo.length}</span></h3>
-          <p className="hint">Ces quêtes débloquent celles du {kindLabel}. Le guide les fait en premier.</p>
-          <div className="list">{prereqTodo.map((q) => <QuestRow key={q} qid={q} />)}</div>
+          <h3 className="section prereq">Prérequis <span>{officialList ? "guide officiel" : layout.loose.filter((q) => !isDone(q)).length}</span></h3>
+          <p className="hint">À faire avant les étapes du {kindLabel}. Le guide les fait en premier.</p>
+          <div className="list">
+            {officialList?.map((p) => {
+              if (!("target" in p)) return null;
+              const prog = targetProgress(p.target, data, reader);
+              return (
+                <button key={targetKey(p.target)} className={`check-row dofus-prereq ${prog.pct >= 100 ? "is-done" : ""}`} onClick={() => openTarget(p.target)}>
+                  {p.dofus ? <DofusImage id={p.dofus} name={p.target.title} /> : <span className="ach-ico"><IconTrophy size={18} /></span>}
+                  <span className="item-body">
+                    <strong>{p.dofus ? `Obtenir le ${p.target.title}` : p.target.title}</strong>
+                    <small>{prog.questsDone}/{prog.quests} quêtes · {prog.pct}%</small>
+                  </span>
+                  <IconNext size={14} />
+                </button>
+              );
+            })}
+            {layout.official.map(({ id: q, before }) => {
+              if (hideDone && isDone(q)) return null;
+              const left = before.filter((b) => !isDone(b));
+              const isOpen = openPre.has(q);
+              return (
+                <div key={q} className="pre-quest">
+                  <QuestRow qid={q} />
+                  {left.length > 0 && !isDone(q) && (
+                    <button className="pre-more" onClick={() => setOpenPre((o) => { const x = new Set(o); if (x.has(q)) x.delete(q); else x.add(q); return x; })}>
+                      {isOpen ? "▾" : "▸"} {left.length} quête{left.length > 1 ? "s" : ""} à faire avant
+                    </button>
+                  )}
+                  {isOpen && left.length > 0 && !isDone(q) && <div className="list nested">{left.map((b) => <QuestRow key={b} qid={b} />)}</div>}
+                </div>
+              );
+            })}
+            {officialList && layout.loose.length > 0 && <p className="hint sub">Aussi nécessaires pour débloquer les étapes :</p>}
+            {visible(sortTodoFirst(layout.loose)).map((q) => <QuestRow key={q} qid={q} />)}
+          </div>
         </>
       )}
 
-      <h3 className="section">Quêtes du {kindLabel} <span>{mainTodo.length + extrasTodo.length}</span></h3>
-      <div className="list">
-        {mainTodo.map((q) => <QuestRow key={q} qid={q} />)}
-        {extrasTodo.map((e) => (
-          <label key={e.key} className="check-row">
-            <input type="checkbox" checked={false} onChange={() => progressStore.setExtraDone(e.key, true)} />
-            <span className="box"><IconCheck size={12} /></span>
-            <span className="item-body"><strong>{e.text}</strong><small>Objectif de succès</small></span>
-          </label>
-        ))}
-        {mainTodo.length + extrasTodo.length === 0 && <p className="hint">Tout est fait. Bravo !</p>}
-      </div>
-
-      {done.length + extrasDone.length > 0 && (
-        <>
-          <button className="section toggle-section" onClick={() => setShowDone(!showDone)}>
-            {showDone ? "▾" : "▸"} Terminé <span>{done.length + extrasDone.length}</span>
-          </button>
-          {showDone && (
-            <div className="list">
-              {done.map((q) => <QuestRow key={q} qid={q} />)}
-              {extrasDone.map((e) => (
-                <label key={e.key} className="check-row is-done">
-                  <input type="checkbox" checked onChange={() => progressStore.setExtraDone(e.key, false)} />
+      <h3 className="section">Étapes <span>{layout.steps.length + (ownExtras.length ? 1 : 0)}</span></h3>
+      {layout.steps.map(({ key, title, kind, quests }) => {
+        const n = quests.filter(isDone).length;
+        const complete = n === quests.length;
+        if (kind === "succès" && quests.length === 0) {
+          // Succès sans quête (combat, donjon…) : on le coche à la main.
+          const k = `achdone:${key.slice(1)}`;
+          const ok = reader.isExtraDone(k);
+          if (hideDone && ok) return null;
+          return (
+            <label key={key} className={`check-row step-solo ${ok ? "is-done" : ""}`}>
+              <input type="checkbox" checked={ok} onChange={() => progressStore.setExtraDone(k, !ok)} />
+              <span className="box"><IconCheck size={12} /></span>
+              <span className="item-body"><strong>{title}</strong><small>succès à réaliser en jeu (combat ou donjon)</small></span>
+            </label>
+          );
+        }
+        if (kind === "quête") {
+          if (hideDone && complete) return null;
+          return <div key={key} className="step-group single"><QuestRow qid={quests[0]} /></div>;
+        }
+        const open = !closed.has(key) && !(hideDone && complete);
+        return (
+          <div key={key} className={`step-group ${complete ? "is-complete" : ""}`}>
+            <button className="step-head" onClick={() => setClosed((c) => { const x = new Set(c); if (x.has(key)) x.delete(key); else x.add(key); return x; })}>
+              <span className="step-check">{complete ? <IconCheck size={13} /> : null}</span>
+              <span className="item-body"><strong>{title}</strong><small>succès · {n}/{quests.length} quêtes</small></span>
+              <IconNext size={14} />
+            </button>
+            {open && <div className="list">{visible(sortTodoFirst(quests)).map((q) => <QuestRow key={q} qid={q} />)}</div>}
+          </div>
+        );
+      })}
+      {ownExtras.length > 0 && (
+        <div className="step-group">
+          <div className="step-head"><span className="item-body"><strong>Objectifs du succès</strong><small>{extrasDone.length}/{ownExtras.length}</small></span></div>
+          <div className="list">
+            {[...extrasTodo, ...(hideDone ? [] : extrasDone)].map((e) => {
+              const ok = reader.isExtraDone(e.key);
+              return (
+                <label key={e.key} className={`check-row ${ok ? "is-done" : ""}`}>
+                  <input type="checkbox" checked={ok} onChange={() => progressStore.setExtraDone(e.key, !ok)} />
                   <span className="box"><IconCheck size={12} /></span>
                   <span className="item-body"><strong>{e.text}</strong><small>Objectif de succès</small></span>
                 </label>
-              ))}
-            </div>
-          )}
-        </>
+              );
+            })}
+          </div>
+        </div>
       )}
     </div>
   );

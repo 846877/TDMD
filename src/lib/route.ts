@@ -14,11 +14,22 @@
 
 import type { Achievement, GuideStep, Position, Quest, Zaap } from "./types";
 
+/** Prérequis exacts d'un objectif, repris du guide officiel en jeu. */
+export type GuidePrereq = { quest: number } | { dofus?: number; achievement?: number; target: RouteTarget };
+
+/** Étape officielle (guide en jeu) : un succès entier ou une quête seule. */
+export type GuideStepRef = { achievement: number } | { quest: number };
+export type OfficialGuide = { prereqs: GuidePrereq[]; steps: GuideStepRef[] };
+
 export type GameData = {
   quests: Map<number, Quest>;
   achievements: Map<number, Achievement>;
   zaaps: Zaap[];
+  /** Prérequis officiels, par cible ("achievement:5162", "quest:2051"). */
+  guides?: Map<string, OfficialGuide>;
 };
+
+export const targetKey = (t: Pick<RouteTarget, "kind" | "id">) => `${t.kind}:${t.id}`;
 
 export type RouteTarget = {
   kind: "achievement" | "quest";
@@ -47,6 +58,10 @@ export type Route = {
   quests: number[];
   /** Quêtes demandées directement par l'objectif ; les autres sont des prérequis. */
   direct: Set<number>;
+  /** Quêtes venant des prérequis officiels (guide en jeu), à faire avant tout le reste. */
+  official: Set<number>;
+  /** Succès parcourus pour l'objectif (servent à regrouper les quêtes par étape). */
+  achs: Set<number>;
   extras: Extra[];
   totalActions: number;
   doneActions: number;
@@ -126,9 +141,25 @@ export function collect(target: RouteTarget, data: GameData, _progress?: Progres
     });
   };
 
+  const guide = data.guides?.get(targetKey(target));
+  // Prérequis officiels d'abord : leurs quêtes leur appartiennent, même si l'objectif les demande aussi.
+  for (const p of guide?.prereqs ?? []) {
+    if ("quest" in p) addQuest(p.quest);
+    else if (p.target.kind === "quest") addQuest(p.target.id);
+    else addAch(p.target.id);
+  }
+  const official = new Set(quests);
+  const officialAchs = new Set(seenAch);
+
   if (target.kind === "quest") addQuest(target.id, target.withPrereqs ?? false, true);
   else addAch(target.id);
-  return { quests, extras, direct };
+  // Étapes officielles : chaque succès d'étape est fait en entier, comme dans le guide du jeu.
+  for (const st of guide?.steps ?? []) {
+    if ("achievement" in st) addAch(st.achievement);
+    else addQuest(st.quest, true, true);
+  }
+  const achs = new Set([...seenAch].filter((a) => !officialAchs.has(a)));
+  return { quests, extras, direct, official, achs };
 }
 
 export function routeId(t: RouteTarget) {
@@ -136,7 +167,7 @@ export function routeId(t: RouteTarget) {
 }
 
 export function buildRoute(target: RouteTarget, data: GameData, progress: ProgressReader, startPos?: Position): Route {
-  const { quests: needed, extras, direct } = collect(target, data, progress);
+  const { quests: needed, extras, direct, official, achs } = collect(target, data, progress);
   const total = (id: number) => actionsOf(data.quests.get(id)!).length;
 
   // Avancement de chaque quête (nombre d'actions faites).
@@ -159,12 +190,19 @@ export function buildRoute(target: RouteTarget, data: GameData, progress: Progre
 
   const finished = (id: number) => !needed.has(id) || progress.isQuestFinished(id) || doneCount.get(id)! >= total(id);
 
+  let officialLeft = -1;
+  const officialDone = () => {
+    if (officialLeft !== 0) officialLeft = [...official].filter((q) => doneCount.get(q)! < total(q)).length;
+    return officialLeft === 0;
+  };
+
   const raw: GuideStep[] = [];
   const order: number[] = [];
   let pos = startPos;
   let lastQuest = -1;
 
   for (let guard = 0; guard < 30000; guard++) {
+    const offOk = officialDone();
     let active = 0;
     for (const [id, d] of doneCount) if (d > 0 && d < total(id)) active++;
 
@@ -175,6 +213,8 @@ export function buildRoute(target: RouteTarget, data: GameData, progress: Progre
       const acts = actionsOf(q);
       if (d >= acts.length) continue;
       if (d === 0 && (active >= MAX_ACTIVE || !q.needQuests.every(finished))) continue;
+      // Les prérequis officiels passent avant les étapes de l'objectif.
+      if (d === 0 && !official.has(id) && !offOk) continue;
       const a = acts[d];
       // Le moins de déplacement possible ; à égalité, on continue la même quête,
       // on finit avant de commencer autre chose, puis on préfère les bas niveaux.
@@ -207,6 +247,8 @@ export function buildRoute(target: RouteTarget, data: GameData, progress: Progre
     steps: mergeSteps(raw),
     quests: [...doneFirst, ...order],
     direct,
+    official,
+    achs,
     extras,
     totalActions,
     doneActions,

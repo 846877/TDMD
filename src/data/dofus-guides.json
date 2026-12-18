@@ -1,0 +1,768 @@
+{
+  "694": {
+    "source": "Guide en jeu, version 3.8",
+    "prereqs": [
+      {
+        "achievement": 1036
+      }
+    ],
+    "steps": [
+      {
+        "achievement": 1101
+      }
+    ]
+  },
+  "737": {
+    "source": "Guide en jeu, version 3.8",
+    "prereqs": [
+      {
+        "achievement": 1678
+      },
+      {
+        "quest": 827
+      },
+      {
+        "quest": 2450
+      },
+      {
+        "achievement": 1036
+      }
+    ],
+    "steps": [
+      {
+        "achievement": 1048
+      }
+    ]
+  },
+  "739": {
+    "source": "Guide en jeu, version 3.8",
+    "prereqs": [
+      {
+        "achievement": 1036
+      }
+    ],
+    "steps": [
+      {
+        "achievement": 1385
+      }
+    ]
+  },
+  "972": {
+    "source": "Guide en jeu, version 3.8",
+    "prereqs": [
+      {
+        "quest": 2192
+      },
+      {
+        "quest": 2193
+      }
+    ],
+    "steps": [
+      {
+        "quest": 827
+      },
+      {
+        "achievement": 989
+      },
+      {
+        "achievement": 991
+      },
+      {
+        "achievement": 992
+      }
+    ]
+  },
+  "6980": {
+    "source": "Guide en jeu, version 3.8",
+    "prereqs": [
+      {
+        "quest": 2062
+      },
+      {
+        "quest": 2063
+      },
+      {
+        "quest": 657
+      },
+      {
+        "quest": 2064
+      }
+    ],
+    "steps": [
+      {
+        "quest": 2085
+      },
+      {
+        "quest": 2086
+      },
+      {
+        "quest": 2087
+      },
+      {
+        "achievement": 2198
+      }
+    ]
+  },
+  "7043": {
+    "source": "Guide en jeu, version 3.8",
+    "prereqs": [],
+    "steps": [
+      {
+        "achievement": 552
+      },
+      {
+        "achievement": 553
+      },
+      {
+        "achievement": 606
+      },
+      {
+        "achievement": 607
+      },
+      {
+        "achievement": 611
+      },
+      {
+        "achievement": 551
+      },
+      {
+        "achievement": 921
+      },
+      {
+        "quest": 678
+      },
+      {
+        "quest": 581
+      },
+      {
+        "quest": 582
+      }
+    ]
+  },
+  "7112": {
+    "source": "Guide en jeu, version 3.8",
+    "prereqs": [
+      {
+        "dofus": 23237
+      },
+      {
+        "dofus": 23408
+      }
+    ],
+    "steps": [
+      {
+        "achievement": 3082
+      },
+      {
+        "quest": 2158
+      }
+    ]
+  },
+  "7114": {
+    "source": "Guide en jeu, version 3.8",
+    "prereqs": [
+      {
+        "quest": 894
+      },
+      {
+        "achievement": 1672
+      },
+      {
+        "achievement": 1036
+      },
+      {
+        "quest": 1851
+      },
+      {
+        "quest": 1607
+      },
+      {
+        "quest": 1845
+      },
+      {
+        "quest": 1853
+      },
+      {
+        "quest": 1867
+      },
+      {
+        "quest": 1868
+      },
+      {
+        "quest": 1869
+      },
+      {
+        "quest": 612
+      },
+      {
+        "achievement": 553
+      },
+      {
+        "quest": 2010
+      },
+      {
+        "quest": 2011
+      }
+    ],
+    "steps": [
+      {
+        "achievement": 1704
+      }
+    ]
+  },
+  "7115": {
+    "source": "Guide en jeu, version 3.8",
+    "prereqs": [
+      {
+        "achievement": 1036
+      },
+      {
+        "achievement": 1212
+      },
+      {
+        "achievement": 1217
+      },
+      {
+        "quest": 1871
+      },
+      {
+        "quest": 1872
+      },
+      {
+        "achievement": 1590
+      },
+      {
+        "quest": 1504
+      },
+      {
+        "quest": 1505
+      },
+      {
+        "quest": 1506
+      },
+      {
+        "quest": 1507
+      },
+      {
+        "quest": 1510
+      },
+      {
+        "achievement": 553
+      },
+      {
+        "quest": 1910
+      },
+      {
+        "quest": 1731
+      },
+      {
+        "quest": 1733
+      },
+      {
+        "quest": 1734
+      },
+      {
+        "quest": 1735
+      },
+      {
+        "quest": 1736
+      }
+    ],
+    "steps": [
+      {
+        "achievement": 1622
+      }
+    ]
+  },
+  "7754": {
+    "source": "Guide en jeu, version 3.8",
+    "target": {
+      "achievement": 5220
+    },
+    "prereqs": [
+      {
+        "achievement": 1036
+      },
+      {
+        "achievement": 600
+      }
+    ],
+    "steps": [
+      {
+        "achievement": 5220
+      },
+      {
+        "achievement": 565
+      }
+    ]
+  },
+  "8698": {
+    "source": "Guide en jeu, version 3.8",
+    "prereqs": [
+      {
+        "dofus": 16061
+      }
+    ],
+    "steps": [
+      {
+        "achievement": 1073
+      },
+      {
+        "achievement": 1074
+      },
+      {
+        "achievement": 1075
+      },
+      {
+        "achievement": 1076
+      },
+      {
+        "achievement": 1103
+      },
+      {
+        "achievement": 1104
+      },
+      {
+        "achievement": 1105
+      },
+      {
+        "achievement": 1106
+      },
+      {
+        "achievement": 1143
+      },
+      {
+        "achievement": 1144
+      },
+      {
+        "achievement": 1145
+      },
+      {
+        "achievement": 1146
+      }
+    ]
+  },
+  "16061": {
+    "source": "Guide en jeu, version 3.8",
+    "prereqs": [],
+    "steps": [
+      {
+        "achievement": 1072
+      },
+      {
+        "achievement": 1102
+      },
+      {
+        "achievement": 1142
+      },
+      {
+        "achievement": 1186
+      }
+    ]
+  },
+  "17078": {
+    "source": "Guide en jeu, version 3.8",
+    "prereqs": [],
+    "steps": [
+      {
+        "achievement": 1397
+      }
+    ]
+  },
+  "18043": {
+    "source": "Guide en jeu, version 3.8",
+    "prereqs": [],
+    "steps": [
+      {
+        "achievement": 1511
+      },
+      {
+        "achievement": 1512
+      },
+      {
+        "achievement": 1513
+      },
+      {
+        "achievement": 1514
+      },
+      {
+        "achievement": 1515
+      },
+      {
+        "achievement": 1516
+      },
+      {
+        "achievement": 1020
+      }
+    ]
+  },
+  "19398": {
+    "source": "Guide en jeu, version 3.8",
+    "prereqs": [
+      {
+        "quest": 1851
+      }
+    ],
+    "steps": [
+      {
+        "achievement": 1650
+      },
+      {
+        "achievement": 1651
+      },
+      {
+        "achievement": 1652
+      },
+      {
+        "achievement": 1653
+      }
+    ]
+  },
+  "19629": {
+    "source": "Guide en jeu, version 3.8",
+    "prereqs": [
+      {
+        "achievement": 1378
+      },
+      {
+        "achievement": 644
+      }
+    ],
+    "steps": [
+      {
+        "achievement": 1678
+      },
+      {
+        "achievement": 1672
+      },
+      {
+        "achievement": 1673
+      },
+      {
+        "achievement": 1675
+      },
+      {
+        "achievement": 1676
+      },
+      {
+        "achievement": 1674
+      },
+      {
+        "achievement": 1671
+      }
+    ]
+  },
+  "20286": {
+    "source": "Guide en jeu, version 3.8",
+    "prereqs": [
+      {
+        "dofus": 19629
+      },
+      {
+        "quest": 2149
+      },
+      {
+        "quest": 2150
+      },
+      {
+        "dofus": 737
+      },
+      {
+        "dofus": 694
+      },
+      {
+        "dofus": 739
+      },
+      {
+        "quest": 1665
+      },
+      {
+        "dofus": 7754
+      },
+      {
+        "achievement": 5220
+      },
+      {
+        "achievement": 1543
+      },
+      {
+        "dofus": 7115
+      },
+      {
+        "dofus": 7114
+      }
+    ],
+    "steps": [
+      {
+        "quest": 2048
+      },
+      {
+        "quest": 2051
+      }
+    ]
+  },
+  "23237": {
+    "source": "Guide en jeu, version 3.8",
+    "prereqs": [],
+    "steps": [
+      {
+        "achievement": 3034
+      }
+    ]
+  },
+  "23408": {
+    "source": "Guide en jeu, version 3.8",
+    "prereqs": [
+      {
+        "achievement": 1036
+      },
+      {
+        "quest": 1463
+      },
+      {
+        "quest": 1464
+      },
+      {
+        "quest": 1465
+      },
+      {
+        "dofus": 23237
+      }
+    ],
+    "steps": [
+      {
+        "achievement": 3078
+      }
+    ]
+  },
+  "26066": {
+    "source": "Guide en jeu, version 3.8",
+    "prereqs": [
+      {
+        "dofus": 19629
+      },
+      {
+        "quest": 1938
+      },
+      {
+        "quest": 1869
+      },
+      {
+        "quest": 1908
+      }
+    ],
+    "steps": [
+      {
+        "achievement": 2306
+      },
+      {
+        "achievement": 5077
+      },
+      {
+        "achievement": 2304
+      },
+      {
+        "achievement": 5081
+      },
+      {
+        "quest": 2424
+      },
+      {
+        "achievement": 5162
+      }
+    ]
+  },
+  "27803": {
+    "source": "Guide en jeu, version 3.8",
+    "target": {
+      "achievement": 5933
+    },
+    "prereqs": [
+      {
+        "dofus": 19629
+      },
+      {
+        "dofus": 737
+      },
+      {
+        "achievement": 1072
+      },
+      {
+        "dofus": 694
+      },
+      {
+        "dofus": 739
+      },
+      {
+        "quest": 1665
+      },
+      {
+        "dofus": 7754
+      },
+      {
+        "achievement": 5220
+      },
+      {
+        "achievement": 1543
+      },
+      {
+        "dofus": 7115
+      },
+      {
+        "dofus": 7114
+      },
+      {
+        "achievement": 1705
+      },
+      {
+        "achievement": 2306
+      },
+      {
+        "achievement": 5077
+      },
+      {
+        "achievement": 5081
+      },
+      {
+        "quest": 2424
+      },
+      {
+        "quest": 2421
+      },
+      {
+        "quest": 2422
+      },
+      {
+        "achievement": 5222
+      }
+    ],
+    "steps": [
+      {
+        "achievement": 5925
+      },
+      {
+        "achievement": 5928
+      },
+      {
+        "achievement": 5932
+      },
+      {
+        "achievement": 5931
+      }
+    ]
+  },
+  "29136": {
+    "source": "Guide en jeu, version 3.8",
+    "prereqs": [
+      {
+        "dofus": 27803
+      }
+    ],
+    "steps": [
+      {
+        "achievement": 7760
+      },
+      {
+        "achievement": 5222
+      },
+      {
+        "quest": 2489
+      }
+    ]
+  },
+  "31794": {
+    "source": "Guide en jeu, version 3.8",
+    "prereqs": [
+      {
+        "quest": 1484
+      },
+      {
+        "achievement": 552
+      },
+      {
+        "achievement": 553
+      },
+      {
+        "quest": 2010
+      }
+    ],
+    "steps": [
+      {
+        "achievement": 8855
+      },
+      {
+        "quest": 2521
+      },
+      {
+        "quest": 2522
+      },
+      {
+        "quest": 2523
+      },
+      {
+        "quest": 2530
+      },
+      {
+        "quest": 2531
+      },
+      {
+        "quest": 2532
+      },
+      {
+        "quest": 2533
+      }
+    ]
+  },
+  "900001": {
+    "source": "Guide en jeu, version 3.8",
+    "name": "Réunification",
+    "level": 200,
+    "target": {
+      "achievement": 1705
+    },
+    "prereqs": [
+      {
+        "dofus": 19629
+      },
+      {
+        "quest": 2149
+      },
+      {
+        "quest": 2150
+      },
+      {
+        "dofus": 737
+      },
+      {
+        "dofus": 694
+      },
+      {
+        "dofus": 739
+      },
+      {
+        "quest": 1665
+      },
+      {
+        "dofus": 7754
+      },
+      {
+        "achievement": 5220
+      },
+      {
+        "achievement": 1543
+      },
+      {
+        "dofus": 7115
+      },
+      {
+        "dofus": 7114
+      }
+    ],
+    "steps": [
+      {
+        "achievement": 1705
+      }
+    ]
+  },
+  "_doc": "Prérequis et étapes de chaque Dofus, recopiés du guide officiel en jeu (Aventure > Guide). Clé : id de l'objet Dofus. prereqs : {\"quest\": id}, {\"achievement\": id} ou {\"dofus\": id d'objet}. steps (dans l'ordre du jeu) : {\"achievement\": id} ou {\"quest\": id}."
+}

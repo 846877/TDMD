@@ -380,3 +380,23 @@ button.small:disabled { opacity: .5; }
 .g-btns .warn { font-size: 11.5px; color: #ff8fa3; margin-right: auto; }
 .tabs button span { white-space: nowrap; }
 .tabs button { font-size: 9.5px; letter-spacing: -.2px; }
+.hide-done { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); cursor: pointer; }
+.hide-done input { accent-color: var(--gold); }
+.step-group { display: flex; flex-direction: column; gap: 6px; }
+.step-head { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 6px; text-align: left; border: 1px solid #2de2e644; background: #2de2e60d; color: inherit; }
+.step-head strong { color: var(--cyan); }
+.step-head small { color: var(--muted); font-size: 11px; }
+.step-group.is-complete .step-head { border-color: #39ff8855; background: #39ff880d; }
+.step-group.is-complete .step-head strong { color: var(--gold); }
+.step-check { flex: none; width: 18px; height: 18px; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--line); color: #04140a; }
+.step-group.is-complete .step-check { background: var(--gold); border-color: var(--gold); }
+.step-group .list { padding-left: 14px; border-left: 1px dashed var(--line); margin-left: 9px; }
+.dofus-prereq { width: 100%; text-align: left; color: inherit; }
+.dofus-prereq img { width: 32px; height: 32px; object-fit: contain; flex: none; }
+.pre-quest { display: flex; flex-direction: column; gap: 4px; }
+.pre-more { align-self: flex-start; margin-left: 34px; padding: 2px 6px; border: 0; background: none; font-family: var(--mono); font-size: 11px; color: var(--cyan); }
+.list.nested { padding-left: 14px; margin-left: 24px; border-left: 1px dashed var(--line); }
+.hint.sub { margin-top: 4px; }
+.step-group.single .check-row { border-color: #2de2e644; }
+.ach-ico { flex: none; width: 32px; height: 32px; display: grid; place-items: center; color: var(--gold); border: 1px solid #39ff8855; border-radius: 6px; }
+.step-solo { border-color: #2de2e644; }

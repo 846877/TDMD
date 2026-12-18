@@ -137,7 +137,7 @@ export default function App() {
   } else if (ui.overview) {
     content = (
       <OverviewView data={data} target={ui.overview} onBack={() => setUi({ ...ui, overview: null })} onFollow={openGuide}
-        openQuest={openQuest} />
+        openQuest={openQuest} openTarget={(t) => setUi({ ...ui, overview: t })} />
     );
   } else if (ui.tab === "current") {
     content = guideExists ? (
