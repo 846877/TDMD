@@ -1,10 +1,12 @@
 // Gestion de la fenêtre de l'add-on : mode normal et mode mini (coin d'écran).
 // Dans l'aperçu web (hors application), ces fonctions ne font rien.
 
-import { getCurrentWindow, LogicalPosition, LogicalSize, currentMonitor } from "@tauri-apps/api/window";
+import { availableMonitors, currentMonitor, getCurrentWindow, LogicalPosition, LogicalSize } from "@tauri-apps/api/window";
 
 type Geometry = { x: number; y: number; w: number; h: number };
-const KEY = "guide-dofus:window:v1";
+// v2 : les anciennes versions pouvaient mémoriser la position « réduite » de Windows (-32000),
+// ce qui ouvrait la fenêtre hors de l'écran. On repart de zéro.
+const KEY = "guide-dofus:window:v2";
 
 const isTauri = () => typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
@@ -21,9 +23,12 @@ function saved(): Partial<Record<"normal" | "mini", Geometry>> {
 /** Mémorise la position et la taille actuelles pour ce mode. */
 async function remember(mode: "normal" | "mini") {
   const win = getCurrentWindow();
+  // Fenêtre réduite dans la barre des tâches : Windows renvoie une position bidon, on ne la garde pas.
+  if (await win.isMinimized()) return;
   const scale = await win.scaleFactor();
   const pos = (await win.outerPosition()).toLogical(scale);
   const size = (await win.innerSize()).toLogical(scale);
+  if (pos.x < -5000 || pos.y < -5000 || size.width < 150 || size.height < 80) return;
   const all = saved();
   all[mode] = { x: pos.x, y: pos.y, w: size.width, h: size.height };
   localStorage.setItem(KEY, JSON.stringify(all));
@@ -35,14 +40,17 @@ export async function applyWindowMode(mode: "normal" | "mini", from?: "normal" |
   const win = getCurrentWindow();
   if (from && from !== mode) await remember(from);
 
-  const g = saved()[mode];
+  let g = saved()[mode];
+  if (g && !(await onScreen(g))) g = undefined;
   const size = g ? { w: g.w, h: g.h } : DEFAULT_SIZE[mode];
   await win.setDecorations(mode === "normal");
   await win.setSize(new LogicalSize(size.w, size.h));
 
   if (g) {
     await win.setPosition(new LogicalPosition(g.x, g.y));
-  } else if (mode === "mini") {
+  } else if (mode === "normal") {
+    await win.center();
+  } else {
     // Première fois : en haut à droite de l'écran, sous la barre d'outils du jeu.
     const m = await currentMonitor();
     if (m) {
@@ -50,6 +58,20 @@ export async function applyWindowMode(mode: "normal" | "mini", from?: "normal" |
       const origin = m.position.toLogical(m.scaleFactor);
       await win.setPosition(new LogicalPosition(origin.x + scr.width - size.w - 16, origin.y + 110));
     }
+  }
+}
+
+/** Vrai si au moins un coin utile de la fenêtre est sur un des écrans branchés. */
+async function onScreen(g: Geometry) {
+  try {
+    const mons = await availableMonitors();
+    if (!mons.length) return true;
+    return mons.some((m) => {
+      const o = m.position.toLogical(m.scaleFactor), sz = m.size.toLogical(m.scaleFactor);
+      return g.x + 60 > o.x && g.x < o.x + sz.width - 60 && g.y >= o.y - 10 && g.y < o.y + sz.height - 40;
+    });
+  } catch {
+    return true;
   }
 }
 
