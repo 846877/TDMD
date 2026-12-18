@@ -1,3 +1,5 @@
+import { deleteCharacter } from "../lib/guild";
+import { guildStore } from "../lib/guildStore";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { progressStore } from "../lib/progress";
 import { IconCheck, IconX } from "./Icons";
@@ -46,7 +48,7 @@ export function ProfileMenu() {
                 </button>
                 {profiles.length > 1 && (
                   confirmDelete === p.id ? (
-                    <button className="pm-del sure" onClick={() => { progressStore.deleteProfile(p.id); setConfirmDelete(null); }}>Supprimer ?</button>
+                    <button className="pm-del sure" onClick={() => { progressStore.deleteProfile(p.id); setConfirmDelete(null); if (guildStore.get().status === "in") deleteCharacter(p.id).catch(() => {}); }}>Supprimer ?</button>
                   ) : (
                     <button className="mini-icon" aria-label={`Supprimer ${p.name}`} onClick={() => setConfirmDelete(p.id)}><IconX size={12} /></button>
                   )

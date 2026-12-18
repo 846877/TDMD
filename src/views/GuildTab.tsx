@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { IconCheck, IconGuild, IconRefresh, IconX } from "../components/Icons";
 import { DofusImage } from "../components/TargetIcon";
+import { progressStore } from "../lib/progress";
 import {
+  deleteCharacter,
   setGuildRank,
   deleteMember, frError, guildConfigured, listCharacters, listMembers, score, setRole, signIn, signOut, signUp,
   type Character, type Member, type Role,
@@ -160,6 +162,8 @@ function GuildHome({ data, me }: { data: AllData; me: Member }) {
   const [open, setOpen] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
+  const [delChar, setDelChar] = useState<string | null>(null);
+  const localIds = new Set(progressStore.profiles().map((p) => p.id));
   const reload = async () => {
     setLoading(true);
     try {
@@ -216,7 +220,7 @@ function GuildHome({ data, me }: { data: AllData; me: Member }) {
                 <button className="g-rank-row" onClick={() => setOpen(open === c.id ? null : c.id)} aria-expanded={open === c.id}>
                   <span className={`pos p${i + 1}`}>{i + 1}</span>
                   <span className="who">
-                    <strong>{c.name}</strong>
+                    <strong>{c.name}{c.owner === me.id && !localIds.has(c.id) && <span className="role">ancien</span>}</strong>
                     <small>{byId.get(c.owner)?.pseudo}{byId.get(c.owner)?.guild_rank ? ` (${byId.get(c.owner)?.guild_rank})` : ""} · {ago(c.updated_at)}</small>
                   </span>
                   <span className="stats">
@@ -225,6 +229,23 @@ function GuildHome({ data, me }: { data: AllData; me: Member }) {
                     <b>{c.quests_done}</b><small>quêtes</small>
                   </span>
                 </button>
+                {open === c.id && (c.owner === me.id || isAdmin) && (
+                  <div className="g-char-actions">
+                    {c.owner === me.id && !localIds.has(c.id) && <small className="muted">Ce perso n'existe plus sur ce PC.</small>}
+                    {delChar === c.id ? (
+                      <>
+                        <span className="warn">Retirer ce perso du classement ?</span>
+                        <button className="danger small" onClick={async () => {
+                          try { await deleteCharacter(c.id); setDelChar(null); setOpen(null); await reload(); }
+                          catch (e) { setErr(frError((e as Error).message)); }
+                        }}>Oui</button>
+                        <button className="ghost small" onClick={() => setDelChar(null)}>Non</button>
+                      </>
+                    ) : (
+                      <button className="ghost small" onClick={() => setDelChar(c.id)}>Retirer du classement</button>
+                    )}
+                  </div>
+                )}
                 {open === c.id && (
                   <div className="g-dofus">
                     {c.dofus_done.length ? (

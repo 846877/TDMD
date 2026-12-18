@@ -411,3 +411,5 @@ button.small:disabled { opacity: .5; }
   border-top: 1px solid var(--line); font-family: var(--mono); font-size: 10.5px; color: var(--muted); }
 .version-bar .link-btn { font-size: 10.5px; padding: 0; }
 .version-bar .msg { color: var(--gold); }
+.g-char-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 12px 8px; }
+.g-char-actions .warn { font-size: 12px; color: #ff8a8a; }
