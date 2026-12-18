@@ -13,6 +13,8 @@ import { ProfileMenu } from "./components/ProfileMenu";
 import { applyWindowMode, rememberWindow } from "./lib/window";
 import { OverviewView } from "./views/OverviewView";
 import { QuestsTab } from "./views/QuestsTab";
+import { QuestDetail } from "./views/QuestDetail";
+import { ErrorBoundary } from "./components/ErrorBoundary";
 import "@fontsource-variable/jetbrains-mono";
 import "@fontsource-variable/nunito";
 import "./App.css";
@@ -34,6 +36,8 @@ type Ui = {
   guide: string | null;
   /** Vue d'ensemble ouverte par-dessus l'onglet courant. */
   overview: RouteTarget | null;
+  /** Fiches de quêtes ouvertes (la dernière est affichée). */
+  quests?: number[];
   /** Mode mini : petite fenêtre dans un coin de l'écran. */
   mini?: boolean;
 };
@@ -54,7 +58,7 @@ export default function App() {
   const contentRef = useRef<HTMLElement>(null);
   useEffect(() => {
     contentRef.current?.scrollTo(0, 0);
-  }, [ui.tab, ui.guide, ui.overview]);
+  }, [ui.tab, ui.guide, ui.overview, ui.quests?.length]);
   const profile = useSyncExternalStore(progressStore.subscribe, () => progressStore.profile());
 
   useEffect(() => {
@@ -91,7 +95,7 @@ export default function App() {
     }
   }, [ui]);
 
-  const openGuide = (id: string) => setUi({ ...ui, tab: "current", guide: id, overview: null });
+  const openGuide = (id: string) => setUi({ ...ui, tab: "current", guide: id, overview: null, quests: [] });
   const follow = (t: RouteTarget) => {
     const id = routeId(t);
     progressStore.addActive(id, t);
@@ -110,11 +114,24 @@ export default function App() {
   }
 
   let content: React.ReactNode;
+  const questStack = ui.quests ?? [];
+  const openQuest = (id: number) => setUi({ ...ui, quests: [...questStack, id] });
   if (!data) {
     content = <div className="loading"><div className="spinner" />chargement des données du jeu…</div>;
+  } else if (questStack.length) {
+    content = (
+      <QuestDetail
+        data={data}
+        questId={questStack[questStack.length - 1]}
+        onBack={() => setUi({ ...ui, quests: questStack.slice(0, -1) })}
+        openQuest={openQuest}
+        follow={follow}
+      />
+    );
   } else if (ui.overview) {
     content = (
-      <OverviewView data={data} target={ui.overview} onBack={() => setUi({ ...ui, overview: null })} onFollow={openGuide} />
+      <OverviewView data={data} target={ui.overview} onBack={() => setUi({ ...ui, overview: null })} onFollow={openGuide}
+        openQuest={openQuest} />
     );
   } else if (ui.tab === "current") {
     content = guideExists ? (
@@ -140,7 +157,7 @@ export default function App() {
   } else if (ui.tab === "dofus") {
     content = <DofusTab data={data} overview={showOverview} />;
   } else if (ui.tab === "quests") {
-    content = <QuestsTab data={data} follow={follow} />;
+    content = <QuestsTab data={data} openQuest={openQuest} />;
   } else if (ui.tab === "achievements") {
     content = <AchievementsTab data={data} overview={showOverview} />;
   } else {
@@ -165,9 +182,9 @@ export default function App() {
           <button
             key={t.id}
             role="tab"
-            aria-selected={ui.tab === t.id && !ui.overview}
-            className={ui.tab === t.id && !ui.overview ? "on" : ""}
-            onClick={() => setUi({ ...ui, tab: t.id, guide: t.id === "current" && ui.tab === "current" ? null : ui.guide, overview: null })}
+            aria-selected={ui.tab === t.id && !ui.overview && !questStack.length}
+            className={ui.tab === t.id && !ui.overview && !questStack.length ? "on" : ""}
+            onClick={() => setUi({ ...ui, tab: t.id, guide: t.id === "current" && ui.tab === "current" ? null : ui.guide, overview: null, quests: [] })}
           >
             {t.icon}
             <span>{t.label}</span>
@@ -176,7 +193,9 @@ export default function App() {
         ))}
       </nav>
 
-      <main className="content" ref={contentRef}>{content}</main>
+      <main className="content" ref={contentRef}>
+        <ErrorBoundary onReset={() => setUi({ tab: "current", guide: null, overview: null, quests: [] })}>{content}</ErrorBoundary>
+      </main>
     </div>
   );
 }

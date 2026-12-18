@@ -5,10 +5,38 @@ import { progressStore } from "../lib/progress";
 import { targetProgress, type RouteTarget } from "../lib/route";
 import type { Achievement } from "../lib/types";
 
+/**
+ * Regroupe les succès d'une même catégorie par donjon / boss / thème :
+ * "Wa Wabbit (Duo)", "Wa Wabbit (Hardi)" et "Château du Wa Wabbit" (« Vaincre le Wa Wabbit… »)
+ * vont dans le même groupe.
+ */
+function groupAchievements(list: Achievement[]) {
+  const base = (n: string) => n.replace(/\s*\([^)]*\)\s*$/, "").trim();
+  const bases = new Set(list.filter((a) => /\)\s*$/.test(a.name)).map((a) => base(a.name)));
+  const keyOf = (a: Achievement) => {
+    if (/\)\s*$/.test(a.name)) return base(a.name);
+    if (bases.has(a.name)) return a.name;
+    let best = "";
+    for (const b of bases) if (b.length > best.length && a.description.includes(b)) best = b;
+    return best || a.name;
+  };
+  const groups = new Map<string, Achievement[]>();
+  for (const a of list) {
+    const k = keyOf(a);
+    groups.set(k, [...(groups.get(k) ?? []), a]);
+  }
+  return [...groups.entries()].map(([key, items]) => {
+    // Titre : le nom du donjon s'il y en a un (succès sans parenthèse), sinon le boss.
+    const dungeon = items.find((a) => !/\)\s*$/.test(a.name) && a.name !== key);
+    return { key, title: dungeon ? `${dungeon.name} · ${key}` : key, items, level: Math.min(...items.map((a) => a.level)) };
+  }).sort((a, b) => a.level - b.level || a.title.localeCompare(b.title));
+}
+
 /** Succès rangés comme dans le jeu : catégorie, puis sous-catégorie, puis succès. */
 export function AchievementsTab({ data, overview }: { data: AllData; overview: (t: RouteTarget) => void }) {
   const [search, setSearch] = useState("");
   const [path, setPath] = useState<number[]>([]); // catégories ouvertes, de la racine à la plus précise
+  const [openGroup, setOpenGroup] = useState<string | null>(null);
   const profile = useSyncExternalStore(progressStore.subscribe, () => progressStore.profile());
 
   // Avancement de chaque succès (100 % = terminé).
@@ -90,7 +118,7 @@ export function AchievementsTab({ data, overview }: { data: AllData; overview: (
 
       {!s && cur && (
         <div className="crumb">
-          <button className="ghost icon" onClick={() => setPath(path.slice(0, -1))} aria-label="Retour"><IconBack /></button>
+          <button className="ghost icon" onClick={() => { setPath(path.slice(0, -1)); setOpenGroup(null); }} aria-label="Retour"><IconBack /></button>
           <div className="guide-title">
             <h2>{data.achievementCategories[current].name}</h2>
             <small>
@@ -108,7 +136,7 @@ export function AchievementsTab({ data, overview }: { data: AllData; overview: (
             const st = count(c);
             const pct = st.total ? Math.round((st.done / st.total) * 100) : 0;
             return (
-              <button key={c} className={`cat-row ${pct === 100 ? "is-complete" : ""}`} onClick={() => setPath([...path, c])}>
+              <button key={c} className={`cat-row ${pct === 100 ? "is-complete" : ""}`} onClick={() => { setPath([...path, c]); setOpenGroup(null); }}>
                 <span className="cat-name">{data.achievementCategories[c].name}</span>
                 <span className="cat-count">{st.done}/{st.total}</span>
                 <span className="mini-bar"><span style={{ width: `${pct}%` }} /></span>
@@ -119,10 +147,28 @@ export function AchievementsTab({ data, overview }: { data: AllData; overview: (
         </div>
       )}
 
-      {list.length > 0 && (
+      {s && list.length > 0 && <div className="list">{list.map((a) => <Row key={a.id} a={a} />)}</div>}
+
+      {!s && list.length > 0 && (
         <>
-          {!s && subCats.length > 0 && <h3 className="section">Succès de cette catégorie</h3>}
-          <div className="list">{list.map((a) => <Row key={a.id} a={a} />)}</div>
+          {subCats.length > 0 && <h3 className="section">Succès de cette catégorie</h3>}
+          <div className="cat-list">
+            {groupAchievements(list).map((g) =>
+              g.items.length === 1 ? (
+                <Row key={g.key} a={g.items[0]} />
+              ) : (
+                <div key={g.key} className="ach-group">
+                  <button className="cat-row" onClick={() => setOpenGroup(openGroup === g.key ? null : g.key)} aria-expanded={openGroup === g.key}>
+                    <span className="cat-name">{g.title}</span>
+                    <span className="cat-count">{g.items.filter((a) => progress.get(a.id) === 100).length}/{g.items.length}</span>
+                    <span className="mini-bar"><span style={{ width: `${Math.round((g.items.filter((a) => progress.get(a.id) === 100).length / g.items.length) * 100)}%` }} /></span>
+                    <span className={openGroup === g.key ? "open" : ""}><IconNext size={14} /></span>
+                  </button>
+                  {openGroup === g.key && <div className="list">{g.items.map((a) => <Row key={a.id} a={a} />)}</div>}
+                </div>
+              ),
+            )}
+          </div>
         </>
       )}
     </div>

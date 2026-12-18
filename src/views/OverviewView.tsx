@@ -1,5 +1,5 @@
 import { useMemo, useState, useSyncExternalStore } from "react";
-import { IconBack, IconCheck, IconPin, IconPlay } from "../components/Icons";
+import { IconBack, IconCheck, IconNext, IconPin, IconPlay } from "../components/Icons";
 import { TargetIcon } from "../components/TargetIcon";
 import { dofusFor, questTotal, setQuestDone, type AllData } from "../lib/guides";
 import { progressStore } from "../lib/progress";
@@ -11,11 +11,13 @@ export function OverviewView({
   target,
   onBack,
   onFollow,
+  openQuest,
 }: {
   data: AllData;
   target: RouteTarget;
   onBack: () => void;
   onFollow: (id: string) => void;
+  openQuest: (id: number) => void;
 }) {
   const profile = useSyncExternalStore(progressStore.subscribe, () => progressStore.profile());
   const [showDone, setShowDone] = useState(false);
@@ -44,20 +46,25 @@ export function OverviewView({
     const d = reader.isQuestFinished(qid) ? total : Math.min(reader.questDone(qid), total);
     const finished = d >= total;
     return (
-      <label className={`check-row ${finished ? "is-done" : ""}`}>
-        <input type="checkbox" checked={finished} onChange={(e) => setQuestDone(data, qid, e.target.checked)} />
-        <span className="box"><IconCheck size={12} /></span>
-        <span className="item-body">
-          <strong>{q.name}</strong>
-          <small>
-            Niv. {q.level}
-            {q.start?.pos && <> · <IconPin size={11} /> {q.start.pos.x},{q.start.pos.y}</>}
-            {q.start?.pos?.zone && ` · ${q.start.pos.zone}`}
-          </small>
-        </span>
-        {!route.direct.has(qid) && finished && <span className="badge dim">prérequis</span>}
-        {!finished && d > 0 && <span className="badge gold">{d}/{total}</span>}
-      </label>
+      <div className={`check-row ${finished ? "is-done" : ""}`}>
+        <label className="check-hit" title="Marquer comme faite">
+          <input type="checkbox" checked={finished} onChange={(e) => setQuestDone(data, qid, e.target.checked)} />
+          <span className="box"><IconCheck size={12} /></span>
+        </label>
+        <button className="row-open" onClick={() => openQuest(qid)} title="Voir le détail de la quête">
+          <span className="item-body">
+            <strong>{q.name}</strong>
+            <small>
+              Niv. {q.level}
+              {q.start?.pos && <> · <IconPin size={11} /> {q.start.pos.x},{q.start.pos.y}</>}
+              {q.start?.pos?.zone && ` · ${q.start.pos.zone}`}
+            </small>
+          </span>
+          {!route.direct.has(qid) && finished && <span className="badge dim">prérequis</span>}
+          {!finished && d > 0 && <span className="badge gold">{d}/{total}</span>}
+          <IconNext size={14} />
+        </button>
+      </div>
     );
   };
 

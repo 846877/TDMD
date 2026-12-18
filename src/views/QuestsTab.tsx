@@ -1,8 +1,7 @@
 import { useMemo, useState, useSyncExternalStore } from "react";
-import { IconBack, IconCheck, IconNext, IconPin, IconPlay, IconSearch } from "../components/Icons";
+import { IconBack, IconCheck, IconNext, IconPin, IconSearch } from "../components/Icons";
 import { normalize, questTotal, setQuestDone, type AllData } from "../lib/guides";
 import { progressStore } from "../lib/progress";
-import type { RouteTarget } from "../lib/route";
 import type { Quest } from "../lib/types";
 
 // Grandes familles de catégories, pour s'y retrouver d'un coup d'œil.
@@ -17,7 +16,7 @@ const GROUPS: { name: string; match: (cat: string) => boolean }[] = [
   { name: "Zones du monde", match: () => true },
 ];
 
-export function QuestsTab({ data, follow }: { data: AllData; follow: (t: RouteTarget) => void }) {
+export function QuestsTab({ data, openQuest }: { data: AllData; openQuest: (id: number) => void }) {
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState<number | null>(null);
   const [maxLevel, setMaxLevel] = useState(200);
@@ -77,7 +76,7 @@ export function QuestsTab({ data, follow }: { data: AllData; follow: (t: RouteTa
           <input type="checkbox" checked={finished} onChange={(e) => setQuestDone(data, q.id, e.target.checked)} />
           <span className="box"><IconCheck size={12} /></span>
         </label>
-        <button className="row-main" onClick={() => follow({ kind: "quest", id: q.id, title: q.name })} title="Suivre cette quête">
+        <button className="row-main" onClick={() => openQuest(q.id)} title="Voir le détail de la quête">
           <span className="item-body">
             <strong>{q.name}</strong>
             <small>
@@ -87,7 +86,7 @@ export function QuestsTab({ data, follow }: { data: AllData; follow: (t: RouteTa
             </small>
           </span>
           {!finished && d > 0 && <span className="badge gold">{d}/{total}</span>}
-          <IconPlay size={16} />
+          <IconNext size={14} />
         </button>
       </div>
     );
@@ -147,7 +146,7 @@ export function QuestsTab({ data, follow }: { data: AllData; follow: (t: RouteTa
               <input type="number" min={1} max={200} value={maxLevel} onChange={(e) => setMaxLevel(Number(e.target.value) || 200)} />
             </label>
           </div>
-          <small className="muted">{quests.length} quêtes · clique sur une quête pour la suivre, coche celles déjà faites</small>
+          <small className="muted">{quests.length} quêtes · clique sur une quête pour voir son détail, coche celles déjà faites</small>
           <div className="list">
             {quests.slice(0, 200).map((q) => <Row key={q.id} q={q} />)}
             {quests.length > 200 && <small className="muted center">Affine la recherche pour voir les autres quêtes.</small>}
