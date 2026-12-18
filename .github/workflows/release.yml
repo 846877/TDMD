@@ -1,4 +1,5 @@
-# Publie une version officielle de TDMD quand on pousse un tag "v1.0.0", "v1.1.0", etc.
+# Publie une version officielle de TDMD : bouton "Run workflow" dans l'onglet Actions
+# (ou push d'un tag "v…"). Le numéro de version vient de src-tauri/tauri.conf.json.
 # Le fichier latest.json joint à la release permet aux applis déjà installées
 # de se mettre à jour toutes seules.
 name: Version officielle
@@ -36,8 +37,8 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
         with:
-          tagName: ${{ github.ref_name }}
-          releaseName: "TDMD ${{ github.ref_name }}"
+          tagName: v__VERSION__
+          releaseName: "TDMD v__VERSION__"
           releaseBody: |
             Télécharge **TDMD_x64-setup.exe** ci-dessous et lance-le.
             Si Windows affiche « Windows a protégé votre PC », clique sur « Informations complémentaires » puis « Exécuter quand même ».
