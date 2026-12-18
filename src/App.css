@@ -40,6 +40,7 @@ button { cursor: pointer; }
 @keyframes blink { 50% { opacity: 0; } }
 .logo { width: 26px; height: 24px; border-radius: 4px; display: grid; place-items: center; font-size: 11px; letter-spacing: 0;
   color: var(--gold); border: 1px solid var(--gold); box-shadow: 0 0 10px #39ff8840, inset 0 0 8px #39ff8830; }
+.logo img { width: 20px; height: 20px; filter: drop-shadow(0 0 4px #ff8a3c80); }
 .profile { font-family: var(--mono); font-size: 11px; color: var(--muted); padding: 3px 8px; border-radius: 4px; border: 1px solid var(--line); }
 .profile::before { content: "user@"; color: var(--gold); }
 
@@ -400,3 +401,7 @@ button.small:disabled { opacity: .5; }
 .step-group.single .check-row { border-color: #2de2e644; }
 .ach-ico { flex: none; width: 32px; height: 32px; display: grid; place-items: center; color: var(--gold); border: 1px solid #39ff8855; border-radius: 6px; }
 .step-solo { border-color: #2de2e644; }
+
+/* Mise à jour disponible */
+.update-banner { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 6px 10px 0; padding: 6px 10px;
+  border: 1px solid var(--gold); border-radius: 6px; background: #39ff8812; font-size: 12px; color: var(--gold); }

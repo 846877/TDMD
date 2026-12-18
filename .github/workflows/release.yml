@@ -1,0 +1,48 @@
+# Publie une version officielle de TDMD quand on pousse un tag "v1.0.0", "v1.1.0", etc.
+# Le fichier latest.json joint à la release permet aux applis déjà installées
+# de se mettre à jour toutes seules.
+name: Version officielle
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - run: npm ci
+
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: "TDMD ${{ github.ref_name }}"
+          releaseBody: |
+            Télécharge **TDMD_x64-setup.exe** ci-dessous et lance-le.
+            Si Windows affiche « Windows a protégé votre PC », clique sur « Informations complémentaires » puis « Exécuter quand même ».
+            Les versions suivantes s'installeront automatiquement depuis l'application.
+          releaseDraft: false
+          prerelease: false
+          args: --bundles nsis
+          includeUpdaterJson: true

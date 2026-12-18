@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { UpdateBanner } from "./components/UpdateBanner";
 import { IconEgg, IconGuild, IconHammer, IconMinimize, IconPlay, IconScroll, IconTrophy } from "./components/Icons";
 import { GuildTab } from "./views/GuildTab";
 import { guildStore } from "./lib/guildStore";
@@ -176,7 +177,7 @@ export default function App() {
     <div className="app">
       <header className="top">
         <div className="brand">
-          <span className="logo">&gt;_</span>
+          <span className="logo"><img src="./dofus/26066.png" alt="" /></span>
           <span>TDMD<span className="cursor">_</span></span>
         </div>
         <div className="top-right">
@@ -184,6 +185,7 @@ export default function App() {
           <button className="mini-icon" onClick={toggleMini} title="Mode mini (coin d'écran)" aria-label="Mode mini"><IconMinimize size={14} /></button>
         </div>
       </header>
+      <UpdateBanner />
 
       <nav className="tabs" role="tablist">
         {TABS.map((t) => (

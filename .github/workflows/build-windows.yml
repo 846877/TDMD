@@ -29,7 +29,7 @@ jobs:
 
       - run: npm ci
 
-      - run: npx tauri build --bundles nsis
+      - run: npx tauri build --bundles nsis --config '{"bundle":{"createUpdaterArtifacts":false}}'
 
       # L'installeur est publié dans une "release" GitHub nommée "Version de test",
       # remplacée à chaque nouvelle construction.
