@@ -31,6 +31,8 @@ export type Quest = {
   rewards: RewardItem[];
   start?: { npc?: string; pos?: Position };
   steps: QuestStep[];
+  /** Astuces par action : 0 = lancer la quête, puis un par objectif dans l'ordre. */
+  hints?: Record<string, string>;
 };
 
 export type QuestCategory = { name: string; order: number };
@@ -71,6 +73,8 @@ export type GuideStep = {
   title?: string;
   /** Description de l'étape de quête. */
   detail?: string;
+  /** Astuce : comment faire concrètement cette action (src/data/hints.json). */
+  hint?: string;
   pos?: Position;
   /** Quête concernée (dans un parcours qui mélange plusieurs quêtes). */
   questId?: number;

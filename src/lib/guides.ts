@@ -22,8 +22,11 @@ export function loadData(): Promise<AllData> {
     import("../data/dofus.json"),
     import("../data/zaaps.json"),
     import("../data/dofus-guides.json"),
-  ]).then(([q, qc, a, ac, d, z, g]) => {
+    import("../data/hints.json"),
+  ]).then(([q, qc, a, ac, d, z, g, h]) => {
     const questList = (q.default as Quest[]).sort((x, y) => x.level - y.level || x.name.localeCompare(y.name));
+    const hints = h.default as unknown as Record<string, Record<string, string>>;
+    for (const x of questList) if (hints[x.id]) x.hints = hints[x.id];
     const achievementList = a.default as Achievement[];
     const dofus = (d.default as Dofus[]).sort((x, y) => x.level - y.level);
     const targetOf = (x: Dofus): RouteTarget | null =>

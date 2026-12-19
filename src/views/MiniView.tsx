@@ -73,6 +73,7 @@ export function MiniView({
           <ol className="mini-steps">
             {(step.lines ?? [step.text]).map((l, i) => <li key={i}>{l}</li>)}
           </ol>
+          {step.hint && <div className="mini-hint" title={step.hint}><b>Astuce</b> {step.hint}</div>}
           <div className="mini-actions">
             {step.pos?.w ? (
               <span className="mini-pos none" title={`${step.pos.zone ?? "Zone à part"} : pas de /travel`}>{step.pos.zone ?? "zone à part"}</span>

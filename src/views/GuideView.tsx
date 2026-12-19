@@ -80,6 +80,7 @@ export function GuideView({
             <ul className="actions">
               {(step.lines ?? [step.text]).map((l, i) => <li key={i}>{l}</li>)}
             </ul>
+            {step.hint && <p className="step-hint"><b>Astuce</b> {step.hint}</p>}
             {step.detail && <p className="detail">{step.detail}</p>}
             {q && (
               <button className="guide-link" onClick={() => openGuide(q.name)}>

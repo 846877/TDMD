@@ -1,0 +1,113 @@
+{
+  "1633": {
+    "0": "Devant la Taverne d'Incarnam [0,-3] : clique sur le parchemin « Offre d'emploi » accroché sur le côté de la façade (pas à l'intérieur), puis accepte l'offre de dératiseur.",
+    "1": "Entre dans la taverne et parle à Grobid : achète-lui une Limonade d'Incarnam (1 kama). Ensuite descends l'escalier vers la cave.",
+    "2": "Dans la cave, utilise la limonade sur la tireuse (le tonneau) : sélectionne la limonade dans l'inventaire de quête puis clique sur la tireuse. Le Rat Soiffé sort.",
+    "3": "Clique sur le Rat Soiffé pour l'attaquer (combat seul). Il ne tape qu'au corps à corps : reste à distance.",
+    "4": "Remonte au rez-de-chaussée et parle à Grobid pour finir la quête."
+  },
+  "1632": {
+    "0": "Lykhen est en [-2,-3]. Dis-lui que tu préfères apprendre par toi-même, puis demande où trouver Ternette.",
+    "1": "Ternette Nhin est juste à côté du zaap du village [-1,-3].",
+    "2": "Berb Nhin est devant la taverne en [0,-3].",
+    "3": "Grobid est le tavernier, à l'intérieur de la taverne [0,-3].",
+    "5": "Hollie Brok est la commerçante en [1,-3].",
+    "6": "Retourne voir Ternette près du zaap [-1,-3]."
+  },
+  "1635": {
+    "1": "Klasmor le fossoyeur est au cimetière en [5,-1]. Demande-lui des infos sur le Milimilou.",
+    "2": "Va sur la map à gauche de Klasmor et clique sur la grille rouillée du tombeau pour entrer (pas besoin de faire le donjon).",
+    "3": "Parle au Milimilou pour lancer le combat (seul). Il ne frappe qu'au corps à corps : reste hors de portée. Astuce : si tu as fini « La galette secrète », donne-lui le pot de confiture pour éviter le combat.",
+    "5": "Retourne voir Fécaline la Sage en [2,-3]."
+  },
+  "2004": {
+    "1": "Maître Anemo est en [4,-3]. Dis-lui que tu veux explorer le Monde des Douze, puis approche-toi du portail.",
+    "2": "Clique sur le Portail vers Astrub : tu arrives dans le Temple des Douze.",
+    "3": "L'Envoyée des Douze est dans la même salle du temple, en arrivant."
+  },
+  "1639": {
+    "0": "Parle à Ternette près du zaap [-1,-3] et dis-lui que tu as hâte de découvrir Incarnam.",
+    "1": "Xélora Fistol est au zaap des Pâturages en [2,-5]. Questionne-la sur l'origine des zaaps.",
+    "2": "Clique directement sur le zaap des Pâturages pour l'examiner.",
+    "3": "Reviens voir Ternette [-1,-3], à pied ou en prenant le zaap."
+  },
+  "1641": {
+    "0": "Demande à Ternette [-1,-3] de te parler du Monde des Douze.",
+    "1": "Matu Vuh est tout au nord d'Incarnam en [-1,-6].",
+    "2": "Clique sur la longue-vue et regarde les zones proposées.",
+    "3": "Galilea est au sud d'Incarnam en [-1,1].",
+    "4": "Clique sur sa longue-vue et regarde les 3 zones.",
+    "5": "Retourne voir Ternette en [-1,-3]."
+  },
+  "1643": {
+    "1": "Les 4 monstres sont dans la zone « Champs » d'Incarnam (nord-ouest). Un de chaque suffit.",
+    "5": "Retourne voir le Capitaine des Kerubims en [0,-4]."
+  },
+  "1646": {
+    "1": "Les Chapardams (Ronronchon, Tigrimas, Chakrobat) traînent autour des feux spirituels sur la Route des âmes.",
+    "4": "Retourne voir le Capitaine des Kerubims en [0,-4]."
+  },
+  "1648": {
+    "1": "Les chafers sont au cimetière d'Incarnam (est). Un de chaque espèce.",
+    "5": "Le Tombeau de Percy Klop est en [4,1] : entre dedans.",
+    "6": "Clique sur la tombe dans le tombeau : Percy Klop apparaît.",
+    "7": "Parle à Percy Klop pour l'attaquer. Il tape fort au corps à corps (terre) : garde tes distances.",
+    "8": "Ramène le Sac de Bijoux au Capitaine en [0,-4]."
+  },
+  "1649": {
+    "0": "Parle à Berb Nhin devant la taverne [0,-3] : demande comment devenir Fils d'Incarnam, puis dis que tu es prêt. Prévois 4 Blé, 4 Goujon et 4 Ortie (récolte niveau 1 ou HDV).",
+    "1": "Atelier Paysan en [-1,-4] : utilise le four avec 4 Blé.",
+    "2": "Atelier Pêcheur en [0,-1] : utilise le plan de travail avec 4 Goujon.",
+    "3": "Atelier Alchimiste en [-2,-2] : utilise l'alambic avec 4 Ortie.",
+    "4": "Retourne voir Berb Nhin en [0,-3] avec les 3 objets."
+  },
+  "1650": {
+    "0": "Berb Nhin [0,-3]. Prévois 10 Bois de Frêne (forêt d'Incarnam) et 10 Fer (mine, entrée en [2,-4] ou [3,-4]).",
+    "1": "Atelier Bûcheron en [2,-2] : utilise la scie avec 10 Frêne.",
+    "2": "Atelier Mineur en [2,-4] : utilise le moule avec 10 Fer.",
+    "3": "Retourne voir Berb Nhin en [0,-3]."
+  },
+  "2512": {
+    "0": "Berb Nhin [0,-3] te donne un Couteau de chasse : équipe-le à la place de ton arme.",
+    "1": "Avec le couteau équipé, bats des monstres d'Incarnam jusqu'à obtenir 1 Viande Intangible. Puis atelier Chasseur en [-1,-2] : plan de travail, « Préparer une viande ».",
+    "2": "Retourne voir Berb Nhin en [0,-3]."
+  },
+  "1651": {
+    "0": "Berb Nhin [0,-3] veut la panoplie du Boune (6 pièces, métiers niveau 1 suffisent). Prévois : 4 Ortie, 4 Goujon, 4 Blé, 2 Plume Chimérique, 2 Feu Intérieur, 2 Pétale Diaphane, 2 Peau de Gloot, 2 Cendres Éternelles, 2 Laine Céleste.",
+    "1": "Drops utiles : Plume Chimérique sur les Tofus Chimériques (Champs), Pétale Diaphane (Champs), Peau de Gloot (Lac), Laine Céleste (Bouftous des Pâturages), Feu Intérieur et Cendres (Route des âmes / Forêt). Tout s'achète aussi en HDV.",
+    "7": "Retourne voir Berb Nhin en [0,-3] avec les 6 pièces."
+  },
+  "2513": {
+    "0": "Berb Nhin [0,-3]. Prévois 5 Cendres Éternelles, 4 Viande Intangible, 3 Relique d'Incarnam, 1 Ferrite, 1 Planche Agglomérée.",
+    "1": "Atelier Façonneur en [3,-3] : plan de travail (Forger un bouclier) avec 2 Viande + 1 Planche Agglomérée.",
+    "2": "Atelier Forgeron en [2,-4] : enclume avec 2 Viande + 1 Ferrite.",
+    "3": "Atelier Bricoleur en [1,-2] : établi avec 3 Reliques + 5 Cendres.",
+    "4": "Retourne voir Berb Nhin en [0,-3]."
+  },
+  "1638": {
+    "0": "Klasmor le fossoyeur est au cimetière [5,-1]. La quête = faire le donjon Crypte de Kardorim (clé ou trousseau nécessaire, la clé se fabrique à l'atelier Bricoleur [1,-2]).",
+    "3": "Ne sors pas du donjon : parle à Kardorim dans la dernière salle avant de partir."
+  },
+  "1655": {
+    "0": "Marylork est en [3,-5].",
+    "1": "Bats des Aminites dans la mine d'Incarnam (entrée en [2,-4]). La Poudre d'Aminite ne tombe que quête lancée : il en faut 3. Ramène-les à Marylork [3,-5]."
+  },
+  "1958": {
+    "0": "L'Envoyée des Douze est dans le Temple des Douze d'Astrub [6,-19] : demande à en savoir plus sur Astrub et suis sa suggestion.",
+    "2": "La Tour du Conseil est en [4,-19] : entre dedans.",
+    "3": "Parle à la Conseillère Archie dans la tour et accepte son enquête."
+  },
+  "1959": {
+    "1": "Taverne d'Astrub en [6,-18].",
+    "2": "Commande une bière à Tek Abir (40 kamas) et offre-la à Acidrik Fenlapanse. Puis monte à l'étage et parle à Huze Belli : dis que tu cherches les Dofus et que tu as hérité d'un gros magot.",
+    "3": "Nowa t'attend en [2,-15] : donne le mot de passe, menace-le et refuse son pot-de-vin.",
+    "4": "Combat contre Nowa (faisable en groupe).",
+    "5": "Reparle à Nowa pour l'escorter jusqu'à la Milice en [5,-19] et livre-le au chef Badufron.",
+    "6": "Retourne voir la Conseillère Archie dans la Tour du Conseil [4,-19]."
+  },
+  "2009": {
+    "0": "Parle à la Conseillère Archie dans la Tour du Conseil [4,-19] : la quête suit directement la précédente.",
+    "_one": "Aller voir le responsable de ta classe au Conseil d'Astrub et choisir « Se présenter ».",
+    "1": "Crâ [2,-16] · Sram [3,-16] · Osamodas [2,-15] · Steamer [1,-21] · Eliotrope [7,-19] · Iop et Bellaphone [5,-19] · Xélor et Forgelance [4,-19] (étage de la tour) · Ecaflip et Pandawa [6,-18] · Feca et Ouginak [4,-15] · Eniripsa [3,-21] · Enutrof [1,-17] · Huppermage [6,-17] · Roublard [5,-15] · Sacrieur [5,-20] · Sadida [1,-16] · Zobal [7,-15]. Les autres PNJ de la liste ne te concernent pas."
+  }
+}

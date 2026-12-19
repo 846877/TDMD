@@ -85,7 +85,7 @@ function travelCost(from: Position | undefined, to: Position | undefined, zaaps:
   return Math.min(walk, viaZaap);
 }
 
-type QAction = { text: string; pos?: Position; title: string; detail?: string };
+type QAction = { text: string; pos?: Position; title: string; detail?: string; hint?: string };
 
 /**
  * Comment lancer la quête. Quand le jeu ne donne ni PNJ ni carte de départ (≈ 220 quêtes),
@@ -107,10 +107,16 @@ function startAction(q: Quest): { text: string; pos?: Position; detail?: string 
 
 /** Les actions d'une quête, dans l'ordre : la démarrer, puis chaque objectif. */
 export function questActions(q: Quest): QAction[] {
-  const out: QAction[] = [{ title: q.name, ...startAction(q) }];
+  const out: QAction[] = [{ title: q.name, ...startAction(q), hint: q.hints?.["0"] }];
+  // Objectifs au choix (ex. un PNJ par classe) : une seule action décrite dans hints._one.
+  if (q.hints?._one) {
+    out.push({ title: q.name, detail: q.steps[0]?.description, text: q.hints._one, hint: q.hints["1"] });
+    return out;
+  }
   for (const s of q.steps) {
     for (const o of s.objectives) {
       out.push({
+        hint: q.hints?.[String(out.length)],
         title: s.name === q.name ? q.name : `${q.name} · ${s.name}`,
         detail: s.description,
         text: o.text,
@@ -245,7 +251,7 @@ export function buildRoute(target: RouteTarget, data: GameData, progress: Progre
     if (!order.includes(best.id)) order.push(best.id);
     if (best.a.pos) pos = best.a.pos;
     lastQuest = best.id;
-    raw.push({ title: best.a.title, detail: best.a.detail, text: best.a.text, pos: best.a.pos, questId: best.id, advance: 1 });
+    raw.push({ title: best.a.title, detail: best.a.detail, hint: best.a.hint, text: best.a.text, pos: best.a.pos, questId: best.id, advance: 1 });
   }
 
   // Quêtes jamais démarrables (prérequis introuvables dans les données) : à la fin de la liste.

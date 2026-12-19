@@ -487,3 +487,6 @@ button.small:disabled { opacity: .5; }
 .guide-link:hover { text-decoration: underline; }
 .mini-guide { flex: none; display: grid; place-items: center; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--cyan); }
 .mini-guide:hover { background: var(--card); }
+.step-hint { margin: 10px 0 0; padding: 8px 10px; border-left: 3px solid var(--cyan); border-radius: 4px; background: #2de2e60f; font-size: 13px; line-height: 1.45; }
+.step-hint b, .mini-hint b { font-family: var(--mono); font-size: 10px; letter-spacing: 1px; text-transform: uppercase; color: var(--cyan); margin-right: 4px; }
+.mini-hint { font-size: 11.5px; line-height: 1.35; color: var(--ink); padding: 4px 6px; border-left: 2px solid var(--cyan); background: #2de2e60f; border-radius: 3px; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
