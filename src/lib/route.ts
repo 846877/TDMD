@@ -87,15 +87,27 @@ function travelCost(from: Position | undefined, to: Position | undefined, zaaps:
 
 type QAction = { text: string; pos?: Position; title: string; detail?: string };
 
+/**
+ * Comment lancer la quête. Quand le jeu ne donne ni PNJ ni carte de départ (≈ 220 quêtes),
+ * on part du premier objectif : c'est là que la quête se déclenche. Si un objectif dit
+ * « Retourner voir X », X est le donneur de quête ; sinon elle part d'une affiche ou d'un objet.
+ */
+function startAction(q: Quest): { text: string; pos?: Position; detail?: string } {
+  if (q.start?.npc) return { text: `Parler à ${q.start.npc} pour lancer la quête.`, pos: q.start.pos };
+  const objs = q.steps.flatMap((s) => s.objectives);
+  const first = objs.find((o) => o.pos) ?? objs[0];
+  const pos = q.start?.pos ?? first?.pos;
+  const giver = objs.map((o) => /^Retourner voir (.+)$/.exec(o.text)?.[1]).find(Boolean);
+  const where = pos ? `Aller en [${pos.x},${pos.y}]${pos.zone ? ` (${pos.zone})` : ""}` : "Aller sur place";
+  const text = giver
+    ? `${where} et parler à ${giver} pour lancer la quête (si rien ne se passe, cherche une affiche ou un objet à cliquer).`
+    : `${where} : pas de PNJ, la quête se lance en cliquant sur un élément sur place (affiche, panneau, objet…).`;
+  return { text, pos, detail: q.steps[0]?.description };
+}
+
 /** Les actions d'une quête, dans l'ordre : la démarrer, puis chaque objectif. */
 export function questActions(q: Quest): QAction[] {
-  const out: QAction[] = [
-    {
-      title: q.name,
-      text: q.start?.npc ? `Parler à ${q.start.npc} pour lancer la quête.` : "Lancer la quête.",
-      pos: q.start?.pos,
-    },
-  ];
+  const out: QAction[] = [{ title: q.name, ...startAction(q) }];
   for (const s of q.steps) {
     for (const o of s.objectives) {
       out.push({
@@ -246,7 +258,8 @@ export function buildRoute(target: RouteTarget, data: GameData, progress: Progre
   return {
     id: routeId(target),
     title: target.title,
-    steps: mergeSteps(raw),
+    // Une action par étape : la suivante n'apparaît qu'une fois celle-ci validée.
+    steps: raw,
     quests: [...doneFirst, ...order],
     direct,
     official,

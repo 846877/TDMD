@@ -10,7 +10,7 @@ const KEY = "guide-dofus:window:v2";
 
 const isTauri = () => typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
-const DEFAULT_SIZE = { normal: { w: 360, h: 560 }, mini: { w: 300, h: 178 } };
+const DEFAULT_SIZE = { normal: { w: 360, h: 560 }, mini: { w: 320, h: 300 } };
 
 function saved(): Partial<Record<"normal" | "mini", Geometry>> {
   try {

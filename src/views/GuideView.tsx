@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import { IconBack, IconCheck, IconCopy, IconList, IconPin } from "../components/Icons";
+import { IconBack, IconCheck, IconCopy, IconLink, IconList, IconPin } from "../components/Icons";
 import { TargetIcon } from "../components/TargetIcon";
 import type { AllData } from "../lib/guides";
-import { copyTravel, useGuide } from "../lib/useGuide";
+import { copyTravel, openGuide, useGuide } from "../lib/useGuide";
 
 /** Le guide pas à pas d'un parcours suivi (onglet "En cours"). */
 export function GuideView({
@@ -81,6 +81,11 @@ export function GuideView({
               {(step.lines ?? [step.text]).map((l, i) => <li key={i}>{l}</li>)}
             </ul>
             {step.detail && <p className="detail">{step.detail}</p>}
+            {q && (
+              <button className="guide-link" onClick={() => openGuide(q.name)}>
+                <IconLink size={13} /> Guide détaillé de « {q.name} » (Dofus pour les Noobs)
+              </button>
+            )}
           </section>
 
           {step.pos ? (

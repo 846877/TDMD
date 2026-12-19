@@ -47,3 +47,17 @@ export async function copyTravel(pos?: { x: number; y: number }) {
     return false;
   }
 }
+
+/** Guide détaillé d'une quête sur Dofus pour les Noobs (recherche par nom). */
+export function questGuideUrl(name: string) {
+  return `https://www.dofuspourlesnoobs.com/apps/search?q=${encodeURIComponent(name)}`;
+}
+export async function openGuide(name: string) {
+  const url = questGuideUrl(name);
+  try {
+    const { openUrl } = await import("@tauri-apps/plugin-opener");
+    await openUrl(url);
+  } catch {
+    window.open(url, "_blank", "noopener");
+  }
+}

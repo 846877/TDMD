@@ -473,3 +473,17 @@ button.small:disabled { opacity: .5; }
 .section svg { vertical-align: -2px; }
 .no-travel { font-family: var(--mono); font-size: 10.5px; line-height: 1.3; text-align: right; color: var(--muted); padding: 4px 8px; border: 1px dashed var(--line); border-radius: 6px; }
 .pos-chip.off { cursor: help; opacity: .7; border-style: dashed; }
+/* Mode mini : étapes de l'étape en cours, puis la suite */
+.mini-steps { margin: 0; padding: 0; list-style: none; counter-reset: ms; display: flex; flex-direction: column; gap: 2px; font-size: 12.5px; font-weight: 600; line-height: 1.3; max-height: 40vh; overflow-y: auto; }
+.mini-steps li { counter-increment: ms; display: flex; gap: 6px; }
+.mini-steps li::before { content: counter(ms) "."; flex: none; min-width: 14px; color: var(--gold); font-family: var(--mono); font-size: 11px; padding-top: 1px; }
+.mini-steps li:only-child::before { content: ">"; }
+.mini-next { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 2px; padding-top: 5px; border-top: 1px dashed var(--line); }
+.mini-next-label { font-family: var(--mono); font-size: 9.5px; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); }
+.mini-next-row { display: flex; gap: 6px; font-size: 11px; color: var(--muted); line-height: 1.35; }
+.mini-next-row span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mini-next-row b { flex: none; font-family: var(--mono); font-weight: 600; color: var(--gold2); font-size: 10.5px; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.guide-link { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; padding: 0; background: none; border: 0; color: var(--cyan); font-size: 12px; text-align: left; cursor: pointer; }
+.guide-link:hover { text-decoration: underline; }
+.mini-guide { flex: none; display: grid; place-items: center; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--cyan); }
+.mini-guide:hover { background: var(--card); }

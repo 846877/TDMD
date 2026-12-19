@@ -1,9 +1,9 @@
 import { useState, useSyncExternalStore } from "react";
-import { IconBack, IconCheck, IconCopy, IconExpand, IconNext } from "../components/Icons";
+import { IconBack, IconCheck, IconCopy, IconExpand, IconLink, IconNext } from "../components/Icons";
 import { TargetIcon } from "../components/TargetIcon";
 import type { AllData } from "../lib/guides";
 import { progressStore } from "../lib/progress";
-import { copyTravel, useGuide } from "../lib/useGuide";
+import { copyTravel, openGuide, useGuide } from "../lib/useGuide";
 
 /**
  * Mode mini : une petite fenêtre à poser dans un coin de l'écran, comme un outil de chasse.
@@ -22,7 +22,7 @@ export function MiniView({
 }) {
   const profile = useSyncExternalStore(progressStore.subscribe, () => progressStore.profile());
   const id = guideId && profile.active.some((a) => a.id === guideId) ? guideId : (profile.active[0]?.id ?? null);
-  const { active, step, validate, back, q, qDone, qTotal, pct, canUndo } = useGuide(data, id);
+  const { active, route, step, validate, back, q, qDone, qTotal, pct, canUndo } = useGuide(data, id);
   const [copied, setCopied] = useState(false);
 
   // Passer d'un guide en cours à l'autre.
@@ -62,11 +62,17 @@ export function MiniView({
       ) : (
         <>
           <div className="mini-quest">
-            {q ? <><span>{q.name}</span><small>{qDone}/{qTotal}</small></> : <span>Objectif de succès</span>}
+            {q ? (
+              <>
+                <span>{q.name}</span>
+                <small>{qDone}/{qTotal}</small>
+                <button className="mini-guide" onClick={() => openGuide(q.name)} title="Guide détaillé (Dofus pour les Noobs)" aria-label="Guide détaillé"><IconLink size={12} /></button>
+              </>
+            ) : <span>Objectif de succès</span>}
           </div>
-          <div className="mini-text" title={(step.lines ?? [step.text]).join("\n")}>
-            {(step.lines ?? [step.text]).join(" · ")}
-          </div>
+          <ol className="mini-steps">
+            {(step.lines ?? [step.text]).map((l, i) => <li key={i}>{l}</li>)}
+          </ol>
           <div className="mini-actions">
             {step.pos?.w ? (
               <span className="mini-pos none" title={`${step.pos.zone ?? "Zone à part"} : pas de /travel`}>{step.pos.zone ?? "zone à part"}</span>
@@ -81,6 +87,17 @@ export function MiniView({
             <button className="mini-icon" onClick={() => { back(); setCopied(false); }} disabled={!canUndo} aria-label="Précédent"><IconBack size={14} /></button>
             <button className="mini-ok" onClick={() => { validate(); setCopied(false); }}><IconCheck size={14} /> Fait <IconNext size={12} /></button>
           </div>
+          {route && route.steps.length > 1 && (
+            <div className="mini-next">
+              <span className="mini-next-label">Ensuite</span>
+              {route.steps.slice(1, 6).map((s, i) => (
+                <div key={i} className="mini-next-row" title={(s.lines ?? [s.text]).join("\n")}>
+                  <span>{(s.lines ?? [s.text]).join(" · ")}</span>
+                  {s.pos && <b>{s.pos.w ? s.pos.zone ?? "zone à part" : `[${s.pos.x},${s.pos.y}]`}</b>}
+                </div>
+              ))}
+            </div>
+          )}
         </>
       )}
     </div>
