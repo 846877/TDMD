@@ -138,6 +138,35 @@ export function needsInCriterion(c) {
   return { all, oneOf };
 }
 
+/**
+ * « Aller voir X » sans carte : si X n'apparaît qu'à un seul endroit dans les autres quêtes,
+ * on reprend cette position (le joueur sait au moins où aller).
+ */
+export function fillNpcPositions(quests) {
+  const re = /^(?:Aller voir|Retourner voir|Ramener à|Montrer à|Parler à) ([^:]+?)(?: :.*)?$/;
+  const known = new Map();
+  const note = (name, p) => {
+    if (!p) return;
+    const m = known.get(name) ?? new Map();
+    m.set(`${p.x},${p.y},${p.w ?? ""}`, p);
+    known.set(name, m);
+  };
+  for (const q of quests) {
+    if (q.start?.npc) note(q.start.npc, q.start.pos);
+    for (const s of q.steps) for (const o of s.objectives) { const m = re.exec(o.text); if (m) note(m[1].trim(), o.pos); }
+  }
+  let n = 0;
+  for (const q of quests)
+    for (const s of q.steps)
+      for (const o of s.objectives) {
+        if (o.pos) continue;
+        const m = re.exec(o.text);
+        const spots = m && known.get(m[1].trim());
+        if (spots?.size === 1) { o.pos = [...spots.values()][0]; n++; }
+      }
+  return n;
+}
+
 /** Objets donnés en récompense : [{ id, name, qty }]. */
 function rewardItems(rewards) {
   const out = new Map();
@@ -318,6 +347,7 @@ async function main() {
     .filter((h) => /zaap/i.test(fr(h.name)) && !/zaapi/i.test(fr(h.name)))
     .map((h) => ({ x: h.x, y: h.y, world: h.worldMapId, zone: subAreas[h.subareaId] }));
   await writeFile(new URL("zaaps.json", OUT), JSON.stringify(zaaps));
+  console.log(`Positions de PNJ retrouvées : ${fillNpcPositions(quests)}`);
   await writeFile(new URL("quests.json", OUT), JSON.stringify(quests));
   await writeFile(new URL("quest-categories.json", OUT), JSON.stringify(cats));
   await writeFile(

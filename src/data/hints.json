@@ -368,5 +368,356 @@
     "9": "Nibé Lulle est à l'atelier des alchimistes [3,-21].",
     "10": "Après l'explosion, retourne voir Nibé Lulle [3,-21].",
     "11": "Ramène les cartes à Montrakwartz [4,-19]."
+  },
+  "1631": {
+    "0": "Tu commences au Temple Céleste : parle à Ganymède.",
+    "1": "Clique sur les 6 statues des Dofus Primordiaux (Émeraude, Pourpre, Turquoise, Ocre, Ivoire, Ébène) dans le temple.",
+    "2": "Va sur la map de droite et clique sur le Livre du Temple Céleste.",
+    "3": "Reparle à Ganymède : il t'envoie ensuite vers Incarnam."
+  },
+  "1634": {
+    "0": "Fécaline la Sage est dans la bibliothèque d'Incarnam [2,-3].",
+    "1": "Clique sur le livre posé dans le coin bas de la bibliothèque.",
+    "2": "Reparle à Fécaline.",
+    "3": "Lykhen Lesurviven est en [-2,-3].",
+    "4": "Aléha l'Ecaflip est dans la taverne [0,-3] : accepte de lancer les dés.",
+    "5": "Oskar Khas (fantôme) est en [2,-1] : demande-lui ce qui lui est arrivé. Un Feu Maléfique t'attaque ensuite (combat facile).",
+    "6": "Retourne voir Fécaline en [2,-3]."
+  },
+  "1640": {
+    "0": "Ternette Nhin est près du zaap [-1,-3]. Il suffit d'une stèle par zone (5 au total).",
+    "1": "Route des âmes : stèle de Pandawa devant la taverne [0,-3].",
+    "2": "Champs : stèle d'Ecaflip en [0,-5].",
+    "3": "Lac : stèle de Sacrieur en [-2,-2].",
+    "4": "Pâturages : stèle de Féca en [1,-5].",
+    "5": "Forêt : stèle de Crâ en [1,-1].",
+    "6": "Retourne voir Ternette en [-1,-3]."
+  },
+  "1642": {
+    "0": "Capitaine des Kerubims en [0,-4] : propose-lui tes services.",
+    "1": "Monte les escaliers de la tour : la Caporale Mynerve est en haut.",
+    "2": "Combat seul contre Mynerve (elle te repousse, rien de dangereux).",
+    "3": "Reparle à Mynerve.",
+    "4": "Redescends voir le Capitaine."
+  },
+  "1644": {
+    "1": "Les Gloots sont dans la zone « Lac » d'Incarnam (sud-ouest).",
+    "4": "Retourne voir le Capitaine des Kerubims en [0,-4]."
+  },
+  "1645": {
+    "1": "Les bouftous sont dans les Pâturages d'Incarnam (nord-est). Un de chaque suffit.",
+    "5": "Retourne voir le Capitaine des Kerubims en [0,-4]."
+  },
+  "1647": {
+    "1": "Kruella Freuz est en [1,0] : parle-lui puis défie-la (combat seul, elle invoque un bouftou).",
+    "2": "Retourne voir le Capitaine des Kerubims en [0,-4]."
+  },
+  "1637": {
+    "0": "Anta Brok est en [1,-2]. Prévois : 10 Blé, 4 Poudre de Perlinpainpain, 2 Œuf Chimérique, 1 Lailait (Grobid, 4 kamas), 4 Cendres Éternelles, 4 Bave de Bouftou, puis 5 Ortie.",
+    "1": "Important : ouvre ton inventaire de quête et lis la recette AVANT de crafter, sinon la quête ne se valide pas.",
+    "2": "Atelier Paysan [-1,-4], « cuire » : mets 10 Blé, 4 Poudre, 2 Œufs Chimériques (Tofu Chimérique des Champs, quête lancée), 1 Lailait, 4 Cendres, 4 Baves. La galette n'apparaît pas dans la liste, c'est normal.",
+    "3": "Ramène la galette à Anta Brok en [1,-2].",
+    "4": "Pipelette est en [2,-3].",
+    "5": "Donne 5 Orties à Pipelette, elle te donne le pot de confiture.",
+    "6": "Ramène le pot à Anta Brok [1,-2]. Garde le pot : il évite le combat du Milimilou."
+  },
+  "1962": {
+    "0": "La Recrue Mercenaire est en [7,-19] (la quête suit « Ça sent le gaz »).",
+    "1": "Va au rendez-vous en [-1,-23].",
+    "2": "Parle à la Recrue Mercenaire et regarde dans la charrette : c'est un piège.",
+    "3": "Combat contre 3 faux mercenaires (faisable en groupe), attention à leur attaque eau en ligne.",
+    "4": "Badufron est à la Milice [5,-19].",
+    "5": "Fallanster est à l'étage de la Tour du Conseil [4,-19]."
+  },
+  "1975": {
+    "0": "Conseillère Archie, Tour du Conseil [4,-19] : suis son conseil d'aller à l'étang.",
+    "1": "Va à l'étang d'Astrub en [2,-20].",
+    "2": "Parle à Didier Jean au bord de l'étang.",
+    "3": "Parle au Mercenaire agacé sur la même map.",
+    "4": "Reparle à Didier Jean.",
+    "5": "Retourne voir Archie [4,-19].",
+    "6": "Retourne voir Didier Jean en [2,-20].",
+    "7": "Taverne [6,-18] : décris le notaire à Tek Abir sans le nommer.",
+    "8": "Camille Démouleur est en [4,-17].",
+    "9": "Parle au Gredin Crâ pour t'interposer : combat seul contre 3.",
+    "10": "Reparle à Camille Démouleur.",
+    "11": "Al Etsop est dans la banque [4,-18].",
+    "12": "Parle à Delcour Vitt qui arrive dans la banque.",
+    "13": "Aisling est au 1er étage de la bibliothèque [7,-19].",
+    "14": "Parle à Rodrigue Olpa qui arrive à la bibliothèque.",
+    "15": "Parle à Kaulysse Himo, sur la même map."
+  },
+  "1976": {
+    "0": "Kaulysse Himo est dans la bibliothèque [7,-19].",
+    "1": "Au zaap [5,-18], parle à l'Aventurière expérimentée.",
+    "2": "Gasdaure est en [1,-17].",
+    "3": "Entre dans les souterrains en [1,-17] et cherche le groupe de touristes.",
+    "4": "Parle à Marie-Denise.",
+    "5": "Combat seul avec les 3 Enutrofs : si une d'elles meurt, c'est perdu, protège-les.",
+    "6": "Ressors des souterrains en [1,-17].",
+    "7": "Reparle à Joséphine dehors.",
+    "8": "Kerubim Crépin est en [3,-17]."
+  },
+  "1977": {
+    "0": "Kerubim Crépin est en [3,-17] : accepte son plan.",
+    "1": "Prim est au rez-de-chaussée de la bibliothèque [7,-19].",
+    "2": "Sel Dawa est dans la taverne [6,-18] : lance la rumeur.",
+    "3": "Alberta Borida est au bord de l'étang [1,-21].",
+    "4": "Shani Sings est en [6,-15].",
+    "5": "Trouve un Investigateur Amaknéen : en [3,-21], [1,-17], [7,-15] ou [7,-19].",
+    "6": "Va devant le temple en [6,-19].",
+    "7": "Parle à Hippolyte Hique et fais venir tes complices quand il parle du prix.",
+    "8": "Parle à l'Investigateur Amaknéen.",
+    "9": "Reparle à Hippolyte et conduis-le à la Milice [5,-19] (Badufron).",
+    "10": "Descends au sous-sol de la Milice : Hippolyte est en prison."
+  },
+  "1988": {
+    "0": "Aisling est au 1er étage de la bibliothèque [7,-19].",
+    "1": "Monte au 2e étage : Oz Dralett.",
+    "2": "Nacf Virgil est en [3,-17].",
+    "3": "Va à la forge en [7,-16], parle à Latem Sa puis clique sur le moule à gauche : combat contre le Feu de la force (faisable en groupe). Il explose en mourant, tiens-toi loin.",
+    "4": "Ramène le livre calciné à Aisling [7,-19]."
+  },
+  "1989": {
+    "0": "Aisling, 1er étage de la bibliothèque [7,-19].",
+    "1": "Mage Ax est à l'atelier des alchimistes [3,-21].",
+    "2": "En [1,-28], clique sur le tronc d'arbre au sol : combat contre 2 Milimulous (faisable en groupe).",
+    "3": "En [0,-32], entre dans la ferme et clique sur le biberon.",
+    "4": "Retourne voir Mage Ax [3,-21].",
+    "5": "Prim est au rez-de-chaussée de la bibliothèque [7,-19].",
+    "6": "Monte au 1er étage voir Aisling."
+  },
+  "1990": {
+    "0": "Aisling, 1er étage de la bibliothèque [7,-19].",
+    "1": "Entre dans les égouts en [5,-17]. Bats 3 Rats de bibliothèque (combats seuls) : en [4,-12], puis une map en dessous [5,-11], puis en [2,-13].",
+    "2": "Ramane Hitoo est dans les égouts en [6,-13].",
+    "3": "Ramène l'étui à Aisling [7,-19].",
+    "4": "Prim est au rez-de-chaussée de la bibliothèque."
+  },
+  "1991": {
+    "0": "Prim est au rez-de-chaussée de la bibliothèque [7,-19].",
+    "1": "Demande à Prim de parcourir l'ouvrage.",
+    "2": "Monte au 1er étage voir Aisling.",
+    "3": "Ouvre ton inventaire de quête et lis le Parchemin traduit par Aisling.",
+    "4": "Rathrosk est dans la Tour du Conseil [4,-19].",
+    "5": "Emmène-le au cimetière d'Astrub en [-1,-14] : il s'enfuit vers le sud-est.",
+    "6": "Rathrosk t'attend en [2,-10].",
+    "7": "Parle à Rathrosk.",
+    "8": "Le vieil homme est en [2,-14].",
+    "9": "Parle à Nistracolamus en [2,-14].",
+    "10": "En [0,-10], clique sur le banc devant la crypte.",
+    "11": "En [0,-12], parle au Spectre de l'Aurore Pourpre : combat (faisable en groupe, ils tapent fort).",
+    "12": "Bats des Gargrouilles dans le cimetière jusqu'à 3 ceintures (100 %), puis double-clique sur l'Urne sacrée dans l'inventaire de quête.",
+    "13": "En [2,-11], clique sur la case en bas au milieu pour descendre sur la map cachée, puis clique sur la tombe.",
+    "14": "Parle à Rathrosk devant la tombe."
+  },
+  "1978": {
+    "0": "Badufron est à la Milice [5,-19] : demande une mission de mercenaire.",
+    "1": "Taverne [6,-18] : achète la bière en parlant à Tek Abir (40 kamas, par le dialogue, pas en boutique).",
+    "2": "Ramène la bière à Badufron [5,-19]."
+  },
+  "1979": {
+    "0": "Badufron [5,-19] : accepte et prends la liste. Il faut faire les 4 petites quêtes des personnes de la liste.",
+    "1": "Bart Cousti en [11,-24] : quête « Comme un pichon hors de l'eau ».",
+    "2": "Vaiguy en [5,-22] : quête « Déjeuner à la fourchette ».",
+    "3": "Jeffrey Baratourte en [2,-31] : quête « La coupe des vices ».",
+    "4": "Cindy Cah en [5,-17] : quête « Les as de la cambriole ».",
+    "5": "Retourne voir Badufron [5,-19]."
+  },
+  "1980": {
+    "0": "Bart Cousti est sur la plage en [11,-24].",
+    "1": "Les pichons sont partout dans les Calanques d'Astrub. Il en faut 3 de chaque couleur.",
+    "5": "Retourne voir Bart Cousti [11,-24] (il te donne la clé du Château Ensablé)."
+  },
+  "1981": {
+    "0": "Vaiguy est en [5,-22].",
+    "1": "Bats 2 plantes de chaque sorte dans les Champs d'Astrub : les poires tombent toutes seules (objets de quête).",
+    "5": "Retourne voir Vaiguy : parle à la Poupée Champêtre qui arrive, combat (faisable en groupe).",
+    "6": "Reparle à Vaiguy (clé de la Grange du Tournesol Affamé)."
+  },
+  "1982": {
+    "0": "Jeffrey Baratourte est en [2,-31].",
+    "1": "Les bouftous sont partout dans la zone de Tainéla.",
+    "5": "Retourne voir Jeffrey Baratourte [2,-31] (clé de la Cour du Bouftou Royal)."
+  },
+  "1983": {
+    "0": "Cindy Cah est en [5,-17]. Il te faut une Baguette Rikiki (craft ou HDV) équipée en arme pour entrer dans les planques.",
+    "1": "Baguette Rikiki équipée, entre dans une planque de Vilinsekts : [6,-15], [1,-16], [4,-19] ou [6,-21]. Bats-en jusqu'à 15 caissettes, puis retourne voir Cindy Cah [5,-17]."
+  },
+  "1984": {
+    "0": "Paule Amploa, Tour du Conseil [4,-19] : propose ton aide.",
+    "1": "Emia Elliesol est dans l'atelier des paysans [7,-24].",
+    "2": "Unterix Unter est en [1,-23].",
+    "3": "Récolte un échantillon de chaque : bats un piou avec un Couteau de chasse, coupe un Frêne (forêt), fauche du Blé (champs), cueille une Ortie, pêche un Goujon (lac).",
+    "4": "Nibé Lulle est à l'atelier des alchimistes [3,-21].",
+    "5": "Chipo Atufe est dans les souterrains (entrée en [1,-17]).",
+    "6": "Feldz Paffe est dans la mine de la carrière (entrée en [10,-19]).",
+    "7": "Reviens à la première map de la mine et clique sur le tonneau de TNT.",
+    "8": "Avance d'une map et clique sur la grosse roche à droite.",
+    "9": "Passe dans la galerie dégagée.",
+    "10": "Parle à Fidel Gastro dans la galerie.",
+    "11": "Retourne voir Nibé Lulle [3,-21].",
+    "12": "Retourne voir Paule Amploa [4,-19]."
+  },
+  "1985": {
+    "0": "Paule Amploa, Tour du Conseil [4,-19] : demande du travail et accepte.",
+    "1": "Julie Lescroc est en [9,-11].",
+    "2": "Parle à la Brute Roublarde : combat contre 2 brutes (faisable en groupe, elles tapent fort).",
+    "3": "Reparle à Julie Lescroc.",
+    "4": "Clique sur la caisse en bois à côté d'elle.",
+    "5": "Livre les caisses à René Gossian, HDV des consommables [3,-19].",
+    "6": "Retourne voir Paule Amploa [4,-19]."
+  },
+  "1986": {
+    "0": "Paule Amploa [4,-19] : demande du travail. Prévois 1 Ferrite, 1 Serviette de Plage, 1 Cuir de Scélérat Strubien et 1 Planche Contreplaquée.",
+    "1": "Deudoiné est à la forge [7,-16] : demande les indications.",
+    "2": "Enclume de la forge : Fléau d'armes avec son minerai + 1 Ferrite.",
+    "3": "Daniel Pavois est en [4,-15].",
+    "4": "Plan de travail : Écu Rikulome avec son support + 1 Cuir de Scélérat Strubien.",
+    "5": "Alit Elfminate est en [7,-15].",
+    "6": "Machine à coudre : Tabard Nak avec son fil + 1 Serviette de Plage.",
+    "7": "Oli Venders est en [2,-16].",
+    "8": "Établi : Corps de Quintaine avec sa crème + 1 Planche Contreplaquée.",
+    "9": "Sylvie Lebrekin est en [3,-15].",
+    "10": "Établi de Sylvie : mets les 4 pièces (l'objet ne s'affiche pas, c'est normal).",
+    "11": "Mage Ax est à l'atelier des alchimistes [3,-21].",
+    "12": "Badufron est à la Milice [5,-19].",
+    "13": "Retourne voir Paule Amploa [4,-19]."
+  },
+  "1987": {
+    "0": "Paule Amploa [4,-19] : demande du travail puis propose de chercher Vangey.",
+    "1": "Badufron est à la Milice [5,-19].",
+    "2": "Va en [-3,-15].",
+    "3": "Parle à un Enfant insouciant.",
+    "4": "Va en [-2,-18] et clique sur le livre sous la tente : tu es téléporté.",
+    "5": "Parle à Fée Brèze sur la map secrète.",
+    "6": "Va en [-3,-22] et clique sur la hache plantée dans la souche.",
+    "7": "Suis les traces jusqu'en [-2,-24].",
+    "8": "Fouille la charrette blanche.",
+    "9": "Parle à Vangey.",
+    "10": "Parle à un Ruffian : combat seul avec Vangey contre 4 (difficile, prépare-toi).",
+    "11": "Reparle à Vangey.",
+    "12": "Ramène Vangey à la Tour du Conseil [4,-19].",
+    "13": "Parle à Vangey dans la tour.",
+    "14": "Parle à Paule Amploa.",
+    "15": "Reparle à Vangey."
+  },
+  "1992": {
+    "0": "Soki le chacha est en [7,-20] : caresse-le. Prévois 1 Lailait (taverne, 4 kamas) et 1 Goujon.",
+    "1": "Donne le lailait et le goujon à Soki.",
+    "2": "Promène-le jusqu'en [6,-19] (place du temple).",
+    "3": "Puis en [3,-19] (HDV consommables).",
+    "4": "Puis en [3,-17] (boutique de Kerubim).",
+    "5": "Puis en [6,-17] (HDV équipements).",
+    "6": "Ramène Soki en [7,-20].",
+    "7": "Parle à Soki.",
+    "8": "Descends en [7,-19], entre dans la maison de gauche et va à la cave : combat contre les Sousouris (faisable en groupe).",
+    "9": "Ramène la sousouris à Soki [7,-20]."
+  },
+  "1994": {
+    "0": "Snori Nairb est en [4,-18].",
+    "1": "La Milicienne de Bonta est en [1,-18].",
+    "2": "La Milicienne de Brâkmar est en [7,-17]."
+  },
+  "718": {
+    "0": "L'Apprenti d'Otomaï est en [2,-21]. Achète d'abord une bière à Tek Abir (taverne, 40 kamas).",
+    "1": "Badufron est à la Milice [5,-19].",
+    "2": "Taverne [6,-18] : donne la bière à Acidrik Fenlapanse.",
+    "3": "Dan Gevo est en [1,-17].",
+    "4": "Retourne voir l'Apprenti d'Otomaï [2,-21].",
+    "5": "Unterix Unter est en [1,-23].",
+    "6": "L'apprenti t'attend dans la salle d'entrée de la mine [10,-19].",
+    "7": "En [10,-19] : pose l'appât sur l'os au pied de l'échelle.",
+    "8": "En [9,-19] : sur le piquet en haut de la carrière.",
+    "9": "En [8,-19] : sur les trèfles.",
+    "10": "En [9,-20] : sur les fleurs blanches.",
+    "11": "En [10,-20] : sur les fougères.",
+    "12": "Dans la mine [10,-19] : sur l'herbe au pied du tonneau de TNT.",
+    "13": "Reparle à l'apprenti dans la mine.",
+    "14": "Mets-toi sur la dalle pour ouvrir la grille et entre.",
+    "15": "Va dans la salle suivante et parle à l'apprenti.",
+    "16": "Combat contre la Créature d'Otomaï (faisable en groupe, s'adapte à ton niveau).",
+    "17": "Reparle à l'apprenti.",
+    "18": "Parle à Jykel.",
+    "19": "Reparle à l'apprenti.",
+    "20": "Reparle à Jykel.",
+    "21": "Reparle à l'apprenti."
+  },
+  "1996": {
+    "0": "La Mercenaire d'Astrub est en [3,-14].",
+    "1": "Bats des larves sur cette map ou les 2 maps voisines jusqu'à 10 Morceaux de larve (ils tombent tout seuls).",
+    "2": "Retourne voir la Mercenaire [3,-14] et accepte de surveiller les gobelins.",
+    "3": "Parle à Luki Loushiano et refuse ses deux propositions : les gobelins s'enfuient.",
+    "4": "Les fugitifs sont en [3,-9].",
+    "5": "Parle à Alka Traz : combat (faisable en groupe).",
+    "6": "Parle à la Mercenaire sur la même map."
+  },
+  "1998": {
+    "0": "Erty Trapchet est en [0,-19] : accepte et demande où trouver de l'eau. Prévois 5 Eau Potable.",
+    "1": "Va chez Erty en [1,-21] et entre dans la maison.",
+    "2": "Clique sur les plantes en bas de la pièce (1 Eau Potable).",
+    "3": "Descends au sous-sol et clique sur la plante à droite de l'escalier (4 Eau Potable).",
+    "4": "Retourne voir Erty en [0,-19].",
+    "5": "Mawy Ingalsse est en [7,-24].",
+    "6": "Emia Elliesol est dans l'atelier des paysans [7,-24].",
+    "7": "Nibé Lulle est à l'atelier des alchimistes [3,-21]. Prévois 1 Fleur de Pissenlit Diabolique, 1 Pétale de Rose Démoniaque, 1 Pétale de Tournesol Sauvage, 1 Langue d'Épouvanteur.",
+    "12": "Alambic de l'atelier : les 4 ressources + le mélange de Nibé Lulle.",
+    "13": "Retourne voir Emia Elliesol [7,-24].",
+    "14": "En [6,-23], entre dans le grenier et clique sur le silo de blé.",
+    "15": "Combat seul contre les parasites.",
+    "16": "En [5,-26], entre dans le grenier et clique sur le sac d'oranges.",
+    "17": "Rapporte le vermifuge à Nibé Lulle [3,-21].",
+    "18": "Retourne voir Erty [0,-19].",
+    "19": "Retourne chez Erty en [1,-21] et descends au sous-sol.",
+    "20": "Parle à la Rose Artempeth : combat seul.",
+    "21": "Rapporte la fleur à Erty [0,-19]."
+  },
+  "2000": {
+    "0": "Le Disciple de Sêpt est en [0,-25].",
+    "1": "Les Milimulous sont dans la forêt d'Astrub.",
+    "2": "Retourne voir le Disciple [0,-25].",
+    "3": "Le bûcheron blessé est au Dispenserre [3,-21].",
+    "4": "Unterix Unter est en [1,-23].",
+    "5": "Épicerie [1,-16] : achète du miel à Seth Sourcet (100 kamas).",
+    "6": "Parle à Artand l'Ecaflip, sur la même map.",
+    "7": "Va en [-2,-16].",
+    "8": "Fouille le trio de tonneaux.",
+    "9": "Parle à l'Homme-Ours.",
+    "10": "Combat seul avec Artand : laisse l'ours invoqué taper Artand et frappe l'Homme-Ours quand il est vulnérable.",
+    "11": "Reparle à Artand.",
+    "12": "Retourne voir le Disciple [0,-25]."
+  },
+  "1999": {
+    "0": "Éléanor Mande est en [1,-29].",
+    "1": "Bats des Chefs de guerre Bouftou (Tainéla) jusqu'à 5 prélèvements (25 %), puis porte-les à Nibé Lulle [3,-21].",
+    "2": "Retourne voir Éléanor [1,-29].",
+    "3": "Va en [0,-29] et clique sur les traces de pas.",
+    "4": "Puis en [-2,-29], clique sur les autres traces.",
+    "5": "Retourne voir Éléanor [1,-29].",
+    "6": "Unterix Unter est en [1,-23].",
+    "7": "Retourne voir Éléanor [1,-29].",
+    "8": "Khalil Moris est en [0,-29].",
+    "9": "Retourne voir Éléanor [1,-29] et dis que tu es prêt : tu es téléporté.",
+    "10": "Parle à Khalil Moris.",
+    "11": "Combat seul contre 2 Porkass.",
+    "12": "Parle à Éléanor sur place.",
+    "13": "Retrouve Éléanor en [1,-29]."
+  },
+  "2008": {
+    "0": "Nistracolamus est au cimetière d'Astrub [2,-14]. Prévois 3 de chaque : Poudre de Perlinpainpain, Ortie, Sauge, Trèfle à 5 feuilles, Eau Potable.",
+    "6": "Va en [0,-14].",
+    "7": "Double-clique sur l'eau bénite dans ton inventaire de quête.",
+    "8": "Parle à Judas Narschi qui apparaît.",
+    "9": "Va en [-1,-11].",
+    "10": "Double-clique sur l'eau bénite.",
+    "11": "Parle à Guy Denoudeu.",
+    "12": "Guy Al'Eudroi est en [1,-20].",
+    "13": "Retourne voir Guy Denoudeu en [-1,-11].",
+    "14": "Va en [-3,-9].",
+    "15": "Double-clique sur l'eau bénite.",
+    "16": "Parle à Klaüs Konbah.",
+    "17": "Combat contre lui et 5 chafers (faisable en groupe).",
+    "18": "Reparle à Klaüs Konbah.",
+    "19": "Retourne voir Nistracolamus [2,-14]."
   }
 }

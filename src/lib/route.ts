@@ -152,12 +152,18 @@ export function questActions(q: Quest): QAction[] {
     out.push(withHint({ title: q.name, detail: q.steps[0]?.description, text: q.hints._one }, q.hints["1"]));
     return out;
   }
+  let prev: { text: string; pos?: Position; n: number } | undefined;
   for (const s of q.steps) {
     for (const o of s.objectives) {
+      // Même objectif plusieurs fois de suite (étapes du jeu) : on numérote pour ne pas croire à un bug.
+      const n = prev?.text === o.text ? prev.n + 1 : 1;
+      const moved = n > 1 && !!o.pos && !!prev?.pos && (o.pos.x !== prev.pos.x || o.pos.y !== prev.pos.y);
+      const text = n > 1 ? `${o.text} (${n}e fois${moved ? ", autre endroit" : ""})` : o.text;
+      prev = { text: o.text, pos: o.pos, n };
       out.push(withHint({
         title: s.name === q.name ? q.name : `${q.name} · ${s.name}`,
         detail: s.description,
-        text: o.text,
+        text,
         pos: o.pos,
       }, q.hints?.[String(out.length)]));
     }
