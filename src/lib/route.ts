@@ -120,7 +120,7 @@ function travelCost(from: Position | undefined, to: Position | undefined, zaaps:
   return Math.min(walk, viaZaap);
 }
 
-type QAction = { text: string; pos?: Position; title: string; detail?: string; goal?: string };
+type QAction = { text: string; pos?: Position; title: string; detail?: string; goal?: string; sub?: number[]; keep?: boolean };
 
 /** Avec une astuce, c'est elle la consigne ; l'objectif du jeu reste affiché en petit. */
 const withHint = (a: QAction, hint?: string, keepGoal = true): QAction =>
@@ -168,6 +168,11 @@ export function questActions(q: Quest): QAction[] {
       }, q.hints?.[String(out.length)]));
     }
   }
+  // Objectifs « fais la quête X » : les étapes de X sont intégrées à cet endroit du parcours.
+  for (const [k, ids] of Object.entries(q.subs ?? {})) {
+    const a = out[Number(k)];
+    if (a) out[Number(k)] = { ...a, sub: ids, keep: q.subsKeep?.includes(k) };
+  }
   return out;
 }
 
@@ -191,8 +196,10 @@ export function collect(target: RouteTarget, data: GameData, progress?: Progress
     if (isDirect) direct.add(id);
     if (quests.has(id) || !data.quests.has(id)) return;
     quests.add(id);
-    if (!prereqs) return;
     const q = data.quests.get(id)!;
+    // Quêtes à faire pendant un objectif de celle-ci : elles font partie du parcours.
+    for (const ids of Object.values(q.subs ?? {})) for (const s of ids) addQuest(s);
+    if (!prereqs) return;
     if (breedMissing(q, progress)) needsBreed = true;
     for (const p of needsOf(q, progress)) addQuest(p);
   };
@@ -255,6 +262,26 @@ export function buildRoute(target: RouteTarget, data: GameData, progress: Progre
     if (progress.isExtraDone(e.key)) doneActions++;
   }
 
+  // Sous-quêtes : faites quand leur quête « parente » arrive à l'objectif qui les demande.
+  const subParent = new Map<number, number>();
+  for (const id of needed) {
+    const q = data.quests.get(id)!;
+    for (const [k, ids] of Object.entries(q.subs ?? {})) {
+      for (const s of ids) {
+        if (!needed.has(s)) continue;
+        subParent.set(s, id);
+        // Objectif déjà validé : ses sous-quêtes sont forcément faites.
+        const ds = doneCount.get(s)!;
+        if (doneCount.get(id)! > Number(k) && ds < total(s)) {
+          doneActions += total(s) - ds;
+          doneCount.set(s, total(s));
+          finishedAtStart.add(s);
+        }
+      }
+    }
+  }
+  const incomplete = (s: number) => needed.has(s) && doneCount.get(s)! < total(s);
+
   const finished = (id: number) => !needed.has(id) || progress.isQuestFinished(id) || doneCount.get(id)! >= total(id);
 
   let officialLeft = -1;
@@ -268,37 +295,67 @@ export function buildRoute(target: RouteTarget, data: GameData, progress: Progre
   let pos = startPos;
   let lastQuest = -1;
 
+  /** Action suivante d'une quête, en descendant dans ses sous-quêtes en cours ; chain = quêtes parentes. */
+  const pick = (id: number, depth = 0): { id: number; a: QAction; chain: number[] } => {
+    const a = actionsOf(data.quests.get(id)!)[doneCount.get(id)!];
+    const left = depth < 4 ? (a.sub ?? []).filter(incomplete) : [];
+    if (!left.length) return { id, a, chain: [] };
+    const s = left.find((x) => needsOf(data.quests.get(x)!, progress).every((p) => p === id || finished(p))) ?? left[0];
+    const r = pick(s, depth + 1);
+    return { ...r, chain: [...r.chain, id] };
+  };
+
   for (let guard = 0; guard < 30000; guard++) {
     const offOk = officialDone();
     let active = 0;
     for (const [id, d] of doneCount) if (d > 0 && d < total(id)) active++;
 
-    let best: { id: number; a: QAction } | null = null;
+    let best: { id: number; a: QAction; chain: number[] } | null = null;
     let bestScore = Infinity;
     for (const [id, d] of doneCount) {
       const q = data.quests.get(id)!;
       const acts = actionsOf(q);
       if (d >= acts.length) continue;
+      // Sous-quête : elle passe par sa quête parente tant que celle-ci n'est pas finie.
+      const par = subParent.get(id);
+      if (par !== undefined && !finished(par)) continue;
       if (d === 0 && (active >= MAX_ACTIVE || !needsOf(q, progress).every(finished) || breedMissing(q, progress))) continue;
       // Les prérequis officiels passent avant les étapes de l'objectif.
       if (d === 0 && !official.has(id) && !offOk) continue;
-      const a = acts[d];
+      const pk = pick(id);
+      const a = pk.a;
       // Le moins de déplacement possible ; à égalité, on continue la même quête,
       // on finit avant de commencer autre chose, puis on préfère les bas niveaux.
       const score =
         travelCost(pos, a.pos, data.zaaps) + (id === lastQuest ? -0.5 : 0) + q.level * 0.01 + (d === 0 ? 0.3 : 0);
       if (score < bestScore) {
         bestScore = score;
-        best = { id, a };
+        best = pk.chain.length ? pk : { id, a, chain: [] };
       }
     }
     if (!best) break;
 
     doneCount.set(best.id, doneCount.get(best.id)! + 1);
+    // Sous-quête terminée : l'objectif de la quête parente est validé avec elle (sauf s'il demande autre chose).
+    const also: number[] = [];
+    let child = best.id;
+    for (const p of best.chain) {
+      const pa = actionsOf(data.quests.get(p)!)[doneCount.get(p)!];
+      if (incomplete(child) || !pa || pa.keep || (pa.sub ?? []).some(incomplete)) break;
+      doneCount.set(p, doneCount.get(p)! + 1);
+      also.push(p);
+      child = p;
+    }
+    const top = best.chain[best.chain.length - 1];
+    for (const id of [...best.chain].reverse()) if (!order.includes(id)) order.push(id);
     if (!order.includes(best.id)) order.push(best.id);
     if (best.a.pos) pos = best.a.pos;
-    lastQuest = best.id;
-    raw.push({ title: best.a.title, detail: best.a.detail, goal: best.a.goal, text: best.a.text, pos: best.a.pos, questId: best.id, advance: 1 });
+    lastQuest = top ?? best.id;
+    const title = top !== undefined ? `${data.quests.get(top)!.name} → ${best.a.title}` : best.a.title;
+    raw.push({
+      title, detail: best.a.detail, goal: best.a.goal, text: best.a.text, pos: best.a.pos, questId: best.id, advance: 1,
+      ...(also.length ? { alsoQuests: also } : {}),
+    });
   }
 
   // Quêtes jamais démarrables (prérequis introuvables dans les données) : à la fin de la liste.
@@ -340,6 +397,7 @@ export function mergeSteps(steps: GuideStep[]): GuideStep[] {
       prev.title = st.title;
       prev.detail = st.detail ?? prev.detail;
       prev.advance = (prev.advance ?? 1) + (st.advance ?? 1);
+      if (st.alsoQuests) prev.alsoQuests = [...(prev.alsoQuests ?? []), ...st.alsoQuests];
     } else merged.push({ ...st });
   }
   return merged;
@@ -351,9 +409,16 @@ export function targetProgress(target: RouteTarget, data: GameData, progress: Pr
   let total = 0;
   let done = 0;
   let questsDone = 0;
+  // Sous-quêtes dont l'objectif parent est déjà validé : comptées comme faites (comme dans buildRoute).
+  const passed = new Set<number>();
+  for (const id of quests) {
+    const q = data.quests.get(id)!;
+    const dp = progress.isQuestFinished(id) ? Infinity : progress.questDone(id);
+    for (const [k, ids] of Object.entries(q.subs ?? {})) if (dp > Number(k)) ids.forEach((s) => passed.add(s));
+  }
   for (const id of quests) {
     const n = actionsOf(data.quests.get(id)!).length;
-    const d = progress.isQuestFinished(id) ? n : Math.min(progress.questDone(id), n);
+    const d = progress.isQuestFinished(id) || passed.has(id) ? n : Math.min(progress.questDone(id), n);
     total += n;
     done += d;
     if (d >= n) questsDone++;

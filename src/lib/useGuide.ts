@@ -24,7 +24,14 @@ export function useGuide(data: AllData, guideId: string | null) {
     } else if (step.questId !== undefined) {
       const total = questTotal(data, step.questId);
       const n = Math.min(reader.questDone(step.questId) + (step.advance ?? 1), total);
-      progressStore.advance(guideId, [{ key: `quest:${step.questId}`, step: n, done: n >= total }], step.pos);
+      const changes = [{ key: `quest:${step.questId}`, step: n, done: n >= total }];
+      // Dernière étape d'une quête faite pendant une autre : la quête « parente » avance aussi.
+      for (const pq of step.alsoQuests ?? []) {
+        const pt = questTotal(data, pq);
+        const pn = Math.min(reader.questDone(pq) + 1, pt);
+        changes.push({ key: `quest:${pq}`, step: pn, done: pn >= pt });
+      }
+      progressStore.advance(guideId, changes, step.pos);
     }
   };
   const back = () => guideId && progressStore.undo(guideId);

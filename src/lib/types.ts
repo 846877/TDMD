@@ -35,6 +35,10 @@ export type Quest = {
   steps: QuestStep[];
   /** Astuces par action : 0 = lancer la quête, puis un par objectif dans l'ordre. */
   hints?: Record<string, string>;
+  /** Quêtes à faire pendant un objectif (clé = numéro d'action), intégrées étape par étape. */
+  subs?: Record<string, number[]>;
+  /** Actions dont l'objectif reste à valider après les sous-quêtes. */
+  subsKeep?: string[];
 };
 
 export type QuestCategory = { name: string; order: number };
@@ -82,6 +86,8 @@ export type GuideStep = {
   questId?: number;
   /** Nombre d'actions de la quête validées en passant cette étape. */
   advance?: number;
+  /** Quêtes « parentes » qui avancent aussi d'une action quand on valide cette étape. */
+  alsoQuests?: number[];
   /** Objectif de succès (hors quête) validé en passant cette étape. */
   extraKey?: string;
 };
