@@ -45,7 +45,40 @@ export type ProgressReader = {
   questDone(id: number): number;
   isQuestFinished(id: number): boolean;
   isExtraDone(key: string): boolean;
+  /** Classe du personnage (id DofusDB), si le joueur l'a choisie. */
+  breed?(): number | undefined;
 };
+
+/** Les classes du jeu (id DofusDB). */
+export const BREEDS: [number, string][] = [
+  [1, "Féca"], [2, "Osamodas"], [3, "Enutrof"], [4, "Sram"], [5, "Xélor"], [6, "Ecaflip"], [7, "Eniripsa"],
+  [8, "Iop"], [9, "Crâ"], [10, "Sadida"], [11, "Sacrieur"], [12, "Pandawa"], [13, "Roublard"], [14, "Zobal"],
+  [15, "Steamer"], [16, "Eliotrope"], [17, "Huppermage"], [18, "Ouginak"], [20, "Forgelance"], [21, "Bellaphone"],
+];
+
+/**
+ * Prérequis effectifs d'une quête. Pour un choix « l'une ou l'autre » : celle déjà commencée,
+ * sinon celle de la classe du personnage, sinon la première. Sans classe choisie, un choix
+ * par classe n'impose rien (le guide demande alors la classe).
+ */
+export function needsOf(q: Quest, progress?: ProgressReader): number[] {
+  if (!q.needOneOf) return q.needQuests;
+  const out = [...q.needQuests];
+  for (const g of q.needOneOf) {
+    const started = progress && g.find((a) => progress.isQuestFinished(a.q) || progress.questDone(a.q) > 0);
+    if (started) out.push(started.q);
+    else if (g.some((a) => a.breed != null)) {
+      const b = progress?.breed?.();
+      const mine = b ? g.find((a) => a.breed === b) : undefined;
+      if (mine) out.push(mine.q);
+    } else out.push(g[0].q);
+  }
+  return out;
+}
+/** Vrai si la quête attend un choix de classe que le joueur n'a pas encore fait. */
+const breedMissing = (q: Quest, progress?: ProgressReader) =>
+  !!q.needOneOf?.some((g) => g.some((a) => a.breed != null)) && !progress?.breed?.() &&
+  !q.needOneOf.some((g) => g.some((a) => progress?.isQuestFinished(a.q) || (progress?.questDone(a.q) ?? 0) > 0));
 
 export type Extra = { key: string; text: string };
 
@@ -63,6 +96,8 @@ export type Route = {
   /** Succès parcourus pour l'objectif (servent à regrouper les quêtes par étape). */
   achs: Set<number>;
   extras: Extra[];
+  /** Le parcours passe par une quête de classe : il faut choisir la classe du personnage. */
+  needsBreed?: boolean;
   totalActions: number;
   doneActions: number;
   questsDone: number;
@@ -85,7 +120,11 @@ function travelCost(from: Position | undefined, to: Position | undefined, zaaps:
   return Math.min(walk, viaZaap);
 }
 
-type QAction = { text: string; pos?: Position; title: string; detail?: string; hint?: string };
+type QAction = { text: string; pos?: Position; title: string; detail?: string; goal?: string };
+
+/** Avec une astuce, c'est elle la consigne ; l'objectif du jeu reste affiché en petit. */
+const withHint = (a: QAction, hint?: string, keepGoal = true): QAction =>
+  hint ? { ...a, text: hint, goal: keepGoal ? a.text : undefined } : a;
 
 /**
  * Comment lancer la quête. Quand le jeu ne donne ni PNJ ni carte de départ (≈ 220 quêtes),
@@ -107,21 +146,20 @@ function startAction(q: Quest): { text: string; pos?: Position; detail?: string 
 
 /** Les actions d'une quête, dans l'ordre : la démarrer, puis chaque objectif. */
 export function questActions(q: Quest): QAction[] {
-  const out: QAction[] = [{ title: q.name, ...startAction(q), hint: q.hints?.["0"] }];
+  const out: QAction[] = [withHint({ title: q.name, ...startAction(q) }, q.hints?.["0"], false)];
   // Objectifs au choix (ex. un PNJ par classe) : une seule action décrite dans hints._one.
   if (q.hints?._one) {
-    out.push({ title: q.name, detail: q.steps[0]?.description, text: q.hints._one, hint: q.hints["1"] });
+    out.push(withHint({ title: q.name, detail: q.steps[0]?.description, text: q.hints._one }, q.hints["1"]));
     return out;
   }
   for (const s of q.steps) {
     for (const o of s.objectives) {
-      out.push({
-        hint: q.hints?.[String(out.length)],
+      out.push(withHint({
         title: s.name === q.name ? q.name : `${q.name} · ${s.name}`,
         detail: s.description,
         text: o.text,
         pos: o.pos,
-      });
+      }, q.hints?.[String(out.length)]));
     }
   }
   return out;
@@ -135,19 +173,22 @@ export function actionsOf(q: Quest) {
 }
 
 /** Toutes les quêtes nécessaires à la cible, prérequis compris. */
-export function collect(target: RouteTarget, data: GameData, _progress?: ProgressReader) {
+export function collect(target: RouteTarget, data: GameData, progress?: ProgressReader) {
   const quests = new Set<number>();
   /** Quêtes demandées directement par l'objectif (les autres sont des prérequis). */
   const direct = new Set<number>();
   const extras: Extra[] = [];
   const seenAch = new Set<number>();
+  let needsBreed = false;
 
   const addQuest = (id: number, prereqs = true, isDirect = false) => {
     if (isDirect) direct.add(id);
     if (quests.has(id) || !data.quests.has(id)) return;
     quests.add(id);
     if (!prereqs) return;
-    for (const p of data.quests.get(id)!.needQuests) addQuest(p);
+    const q = data.quests.get(id)!;
+    if (breedMissing(q, progress)) needsBreed = true;
+    for (const p of needsOf(q, progress)) addQuest(p);
   };
   const addAch = (id: number) => {
     if (seenAch.has(id)) return;
@@ -179,7 +220,7 @@ export function collect(target: RouteTarget, data: GameData, _progress?: Progres
     else addQuest(st.quest, true, true);
   }
   const achs = new Set([...seenAch].filter((a) => !officialAchs.has(a)));
-  return { quests, extras, direct, official, achs };
+  return { quests, extras, direct, official, achs, needsBreed };
 }
 
 export function routeId(t: RouteTarget) {
@@ -187,7 +228,7 @@ export function routeId(t: RouteTarget) {
 }
 
 export function buildRoute(target: RouteTarget, data: GameData, progress: ProgressReader, startPos?: Position): Route {
-  const { quests: needed, extras, direct, official, achs } = collect(target, data, progress);
+  const { quests: needed, extras, direct, official, achs, needsBreed } = collect(target, data, progress);
   const total = (id: number) => actionsOf(data.quests.get(id)!).length;
 
   // Avancement de chaque quête (nombre d'actions faites).
@@ -232,7 +273,7 @@ export function buildRoute(target: RouteTarget, data: GameData, progress: Progre
       const q = data.quests.get(id)!;
       const acts = actionsOf(q);
       if (d >= acts.length) continue;
-      if (d === 0 && (active >= MAX_ACTIVE || !q.needQuests.every(finished))) continue;
+      if (d === 0 && (active >= MAX_ACTIVE || !needsOf(q, progress).every(finished) || breedMissing(q, progress))) continue;
       // Les prérequis officiels passent avant les étapes de l'objectif.
       if (d === 0 && !official.has(id) && !offOk) continue;
       const a = acts[d];
@@ -251,7 +292,7 @@ export function buildRoute(target: RouteTarget, data: GameData, progress: Progre
     if (!order.includes(best.id)) order.push(best.id);
     if (best.a.pos) pos = best.a.pos;
     lastQuest = best.id;
-    raw.push({ title: best.a.title, detail: best.a.detail, hint: best.a.hint, text: best.a.text, pos: best.a.pos, questId: best.id, advance: 1 });
+    raw.push({ title: best.a.title, detail: best.a.detail, goal: best.a.goal, text: best.a.text, pos: best.a.pos, questId: best.id, advance: 1 });
   }
 
   // Quêtes jamais démarrables (prérequis introuvables dans les données) : à la fin de la liste.
@@ -271,6 +312,7 @@ export function buildRoute(target: RouteTarget, data: GameData, progress: Progre
     official,
     achs,
     extras,
+    needsBreed,
     totalActions,
     doneActions,
     questsDone: finishedAtStart.size,

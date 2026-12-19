@@ -120,6 +120,7 @@ function readerOf(p: Profile): ProgressReader {
     questDone: (id) => prog[`quest:${id}`]?.step ?? 0,
     isQuestFinished: (id) => prog[`quest:${id}`]?.done ?? false,
     isExtraDone: (key) => prog[key]?.done ?? false,
+    breed: () => prog["breed"]?.step || undefined,
   };
 }
 

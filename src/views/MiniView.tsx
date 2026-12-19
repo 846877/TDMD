@@ -3,6 +3,7 @@ import { IconBack, IconCheck, IconCopy, IconExpand, IconLink, IconNext } from ".
 import { TargetIcon } from "../components/TargetIcon";
 import type { AllData } from "../lib/guides";
 import { progressStore } from "../lib/progress";
+import { BreedPicker } from "../components/BreedPicker";
 import { copyTravel, openGuide, useGuide } from "../lib/useGuide";
 
 /**
@@ -55,6 +56,12 @@ export function MiniView({
         <button className="mini-icon" onClick={onExpand} title="Agrandir" aria-label="Agrandir"><IconExpand size={14} /></button>
       </div>
 
+      {route?.needsBreed && (
+        <div className="breed-ask mini-breed">
+          <span>Ta classe ?</span>
+          <BreedPicker id="mini-breed" />
+        </div>
+      )}
       {!active ? (
         <div className="mini-empty">Aucun guide en cours. <button className="link-btn" onClick={onExpand}>Choisir un Dofus</button></div>
       ) : !step ? (
@@ -73,7 +80,6 @@ export function MiniView({
           <ol className="mini-steps">
             {(step.lines ?? [step.text]).map((l, i) => <li key={i}>{l}</li>)}
           </ol>
-          {step.hint && <div className="mini-hint" title={step.hint}><b>Astuce</b> {step.hint}</div>}
           <div className="mini-actions">
             {step.pos?.w ? (
               <span className="mini-pos none" title={`${step.pos.zone ?? "Zone à part"} : pas de /travel`}>{step.pos.zone ?? "zone à part"}</span>
@@ -92,8 +98,8 @@ export function MiniView({
             <div className="mini-next">
               <span className="mini-next-label">Ensuite</span>
               {route.steps.slice(1, 6).map((s, i) => (
-                <div key={i} className="mini-next-row" title={(s.lines ?? [s.text]).join("\n")}>
-                  <span>{(s.lines ?? [s.text]).join(" · ")}</span>
+                <div key={i} className="mini-next-row" title={(s.lines ?? [s.goal ?? s.text]).join("\n")}>
+                  <span>{(s.lines ?? [s.goal ?? s.text]).join(" · ")}</span>
                   {s.pos && <b>{s.pos.w ? s.pos.zone ?? "zone à part" : `[${s.pos.x},${s.pos.y}]`}</b>}
                 </div>
               ))}

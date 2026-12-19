@@ -2,6 +2,7 @@ import { deleteCharacter } from "../lib/guild";
 import { guildStore } from "../lib/guildStore";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { progressStore } from "../lib/progress";
+import { BreedPicker } from "./BreedPicker";
 import { IconCheck, IconX } from "./Icons";
 
 /** Menu des personnages : renommer, en ajouter, changer de personnage. */
@@ -37,6 +38,9 @@ export function ProfileMenu() {
             <input id="profile-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} />
             <button type="submit" className="mini-icon" aria-label="Enregistrer le nom"><IconCheck size={14} /></button>
           </form>
+
+          <span className="label">Classe</span>
+          <BreedPicker id="profile-breed" />
 
           <span className="label">Mes personnages</span>
           <div className="pm-list">

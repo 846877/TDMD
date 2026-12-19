@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { IconBack, IconCheck, IconCopy, IconLink, IconList, IconPin } from "../components/Icons";
 import { TargetIcon } from "../components/TargetIcon";
 import type { AllData } from "../lib/guides";
+import { BreedPicker } from "../components/BreedPicker";
 import { copyTravel, openGuide, useGuide } from "../lib/useGuide";
 
 /** Le guide pas à pas d'un parcours suivi (onglet "En cours"). */
@@ -55,6 +56,12 @@ export function GuideView({
         <div className="ring" style={{ "--p": `${pct}%` } as React.CSSProperties}><span>{pct}%</span></div>
       </header>
       <div className="progress"><div style={{ width: `${pct}%` }} /></div>
+      {route.needsBreed && (
+        <div className="breed-ask">
+          <span>Ce parcours passe par une quête de classe : choisis ta classe pour n'avoir que la tienne.</span>
+          <BreedPicker id="guide-breed" />
+        </div>
+      )}
 
       {!step ? (
         <div className="tab placeholder">
@@ -80,7 +87,7 @@ export function GuideView({
             <ul className="actions">
               {(step.lines ?? [step.text]).map((l, i) => <li key={i}>{l}</li>)}
             </ul>
-            {step.hint && <p className="step-hint"><b>Astuce</b> {step.hint}</p>}
+            {step.goal && <p className="step-goal">Objectif dans le jeu : {step.goal}</p>}
             {step.detail && <p className="detail">{step.detail}</p>}
             {q && (
               <button className="guide-link" onClick={() => openGuide(q.name)}>
@@ -118,7 +125,7 @@ export function GuideView({
               <span className="label">Ensuite</span>
               {route.steps.slice(1, 4).map((s, i) => (
                 <div key={i} className="up-row">
-                  <span className="up-text">{s.lines?.[0] ?? s.text}</span>
+                  <span className="up-text">{s.lines?.[0] ?? s.goal ?? s.text}</span>
                   {s.pos && <span className="up-pos">[{s.pos.x},{s.pos.y}]</span>}
                 </div>
               ))}

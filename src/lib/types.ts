@@ -27,6 +27,8 @@ export type Quest = {
   dungeon: boolean;
   event: boolean;
   needQuests: number[];
+  /** Prérequis « l'une ou l'autre » ; breed = classe du personnage quand le choix en dépend. */
+  needOneOf?: { q: number; breed?: number }[][];
   needAchievements: number[];
   rewards: RewardItem[];
   start?: { npc?: string; pos?: Position };
@@ -73,8 +75,8 @@ export type GuideStep = {
   title?: string;
   /** Description de l'étape de quête. */
   detail?: string;
-  /** Astuce : comment faire concrètement cette action (src/data/hints.json). */
-  hint?: string;
+  /** Objectif tel que le jeu l'écrit, quand la consigne vient d'une astuce (src/data/hints.json). */
+  goal?: string;
   pos?: Position;
   /** Quête concernée (dans un parcours qui mélange plusieurs quêtes). */
   questId?: number;

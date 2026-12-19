@@ -80,15 +80,62 @@ async function getByIds(path, ids, select, label = path) {
 
 const fr = (t) => (t && (t.fr ?? t.en)) || "";
 
-/** Quêtes exigées "terminées" (Qf=123) dans un critère, hors alternatives (|). */
-function questsInCriterion(c) {
-  if (!c) return [];
-  const out = [];
-  // On ignore les groupes entre parenthèses contenant un "ou" : ce sont des alternatives.
-  const flat = c.replace(/\([^()]*\|[^()]*\)/g, "");
-  if (flat.includes("|")) return [];
-  for (const m of flat.matchAll(/Qf=(\d+)/g)) out.push(Number(m[1]));
-  return out;
+/** Découpe une expression au niveau 0 des parenthèses. */
+function splitTop(expr, sep) {
+  const parts = [];
+  let depth = 0, cur = "";
+  for (const ch of expr) {
+    if (ch === "(") depth++;
+    if (ch === ")") depth--;
+    if (ch === sep && depth === 0) { parts.push(cur); cur = ""; } else cur += ch;
+  }
+  parts.push(cur);
+  return parts.map((x) => x.trim()).filter(Boolean);
+}
+const unwrap = (e) => {
+  while (e.startsWith("(") && e.endsWith(")")) {
+    let depth = 0, wraps = true;
+    for (let i = 0; i < e.length - 1; i++) {
+      if (e[i] === "(") depth++;
+      if (e[i] === ")") depth--;
+      if (depth === 0) { wraps = false; break; }
+    }
+    if (!wraps) break;
+    e = e.slice(1, -1).trim();
+  }
+  return e;
+};
+
+/**
+ * Quêtes exigées par un critère de départ.
+ * all : toutes obligatoires (Qf=123). oneOf : groupes « l'une ou l'autre » (|),
+ * avec la classe (PG=8) quand l'alternative dépend de la classe du personnage.
+ */
+export function needsInCriterion(c) {
+  const all = [], oneOf = [];
+  if (!c) return { all, oneOf };
+  const alt = (e) => {
+    // Qa = quête en cours : on la garde comme prérequis (elle doit au moins être lancée).
+    const q = /Q[fa]=(\d+)/.exec(e);
+    if (!q) return null;
+    const pg = /PG=(\d+)/.exec(e);
+    return pg ? { q: Number(q[1]), breed: Number(pg[1]) } : { q: Number(q[1]) };
+  };
+  const group = (e) => {
+    // Les alternatives sans quête (objet possédé…) sont ignorées : on suit le chemin par les quêtes.
+    const alts = splitTop(unwrap(e), "|").map(alt).filter(Boolean);
+    if (!alts.length) return;
+    if (new Set(alts.map((a) => a.q)).size === 1) all.push(alts[0].q);
+    else oneOf.push(alts);
+  };
+  const top = unwrap(c);
+  if (splitTop(top, "|").length > 1) group(top);
+  else
+    for (const part of splitTop(top, "&")) {
+      if (part.includes("|")) group(part);
+      else for (const m of part.matchAll(/Q[fa]=(\d+)/g)) all.push(Number(m[1]));
+    }
+  return { all, oneOf };
 }
 
 /** Objets donnés en récompense : [{ id, name, qty }]. */
@@ -191,7 +238,9 @@ async function main() {
       repeatType: q.repeatType,
       dungeon: q.isDungeonQuest,
       event: q.isEvent,
-      needQuests: [...new Set([...(q.need?.quests ?? []), ...questsInCriterion(q.startCriterion)])],
+      // Le critère fait foi : need.quests mélange les obligatoires et les alternatives.
+      needQuests: q.startCriterion ? [...new Set(needsInCriterion(q.startCriterion).all)] : q.need?.quests ?? [],
+      ...(needsInCriterion(q.startCriterion).oneOf.length ? { needOneOf: needsInCriterion(q.startCriterion).oneOf } : {}),
       needAchievements: q.need?.achievements ?? [],
       start: start
         ? { npc: names.npc[start.npcId], pos: pos(start.mapId) }
@@ -282,7 +331,7 @@ async function main() {
   console.log(`Terminé : ${quests.length} quêtes écrites dans src/data/`);
 }
 
-main().catch((e) => {
+if (process.argv[1]?.endsWith("sync-data.mjs")) main().catch((e) => {
   console.error(e);
   process.exit(1);
 });

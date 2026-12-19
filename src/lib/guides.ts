@@ -1,5 +1,5 @@
 import { progressStore } from "./progress";
-import { actionsOf, targetKey, type GameData, type GuidePrereq, type GuideStepRef, type OfficialGuide, type RouteTarget } from "./route";
+import { actionsOf, needsOf, targetKey, type GameData, type GuidePrereq, type GuideStepRef, type OfficialGuide, type RouteTarget } from "./route";
 import type { Achievement, AchievementCategory, Dofus, Quest, QuestCategory, Zaap } from "./types";
 
 export type AllData = GameData & {
@@ -108,7 +108,7 @@ export function setQuestDone(data: AllData, id: number, done: boolean) {
   const walk = (q: number) => {
     if (all.has(q) || !data.quests.has(q)) return;
     all.add(q);
-    data.quests.get(q)!.needQuests.forEach(walk);
+    needsOf(data.quests.get(q)!, progressStore.reader()).forEach(walk);
   };
   walk(id);
   progressStore.setQuestsFinished([...all].map((q) => ({ id: q, total: questTotal(data, q) })));

@@ -100,7 +100,15 @@ export const progressStore = {
       questDone: (id) => prog[`quest:${id}`]?.step ?? 0,
       isQuestFinished: (id) => prog[`quest:${id}`]?.done ?? false,
       isExtraDone: (key) => prog[key]?.done ?? false,
+      breed: () => prog["breed"]?.step || undefined,
     };
+  },
+  /** Classe du personnage (id DofusDB) : sert à choisir sa quête de classe. */
+  breed(): number | undefined {
+    return this.profile().progress["breed"]?.step || undefined;
+  },
+  setBreed(id: number) {
+    update((p) => withValue(p, "breed", id, id > 0));
   },
 
   /** Coche ou décoche une quête entière (vue d'ensemble, liste des quêtes). */
