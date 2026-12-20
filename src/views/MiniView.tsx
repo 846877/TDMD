@@ -98,8 +98,8 @@ export function MiniView({
             <div className="mini-next">
               <span className="mini-next-label">Ensuite</span>
               {route.steps.slice(1, 6).map((s, i) => (
-                <div key={i} className="mini-next-row" title={(s.lines ?? [s.goal ?? s.text]).join("\n")}>
-                  <span>{(s.lines ?? [s.goal ?? s.text]).join(" · ")}</span>
+                <div key={i} className="mini-next-row" title={(s.lines ?? [s.text]).join("\n")}>
+                  <span>{(s.lines ?? [s.text]).join(" · ")}</span>
                   {s.pos && <b>{s.pos.w ? s.pos.zone ?? "zone à part" : `[${s.pos.x},${s.pos.y}]`}</b>}
                 </div>
               ))}

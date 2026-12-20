@@ -125,7 +125,7 @@ export function GuideView({
               <span className="label">Ensuite</span>
               {route.steps.slice(1, 4).map((s, i) => (
                 <div key={i} className="up-row">
-                  <span className="up-text">{s.lines?.[0] ?? s.goal ?? s.text}</span>
+                  <span className="up-text" title={(s.lines ?? [s.text]).join("\n")}>{(s.lines ?? [s.text]).join(" · ")}</span>
                   {s.pos && <span className="up-pos">[{s.pos.x},{s.pos.y}]</span>}
                 </div>
               ))}
