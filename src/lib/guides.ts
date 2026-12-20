@@ -28,13 +28,21 @@ export function loadData(): Promise<AllData> {
     const questList = (q.default as Quest[]).sort((x, y) => x.level - y.level || x.name.localeCompare(y.name));
     const hints = h.default as unknown as Record<string, Record<string, string>>;
     for (const x of questList) if (hints[x.id]) x.hints = hints[x.id];
-    const subs = sq.default as unknown as Record<string, Record<string, number[] | string[]>>;
+    // Valeurs : un id, ou "id:n" pour ne faire que les n premières actions de la sous-quête à cet objectif.
+    const subs = sq.default as unknown as Record<string, Record<string, (number | string)[]>>;
     for (const x of questList) {
       const m = subs[x.id];
       if (!m) continue;
       const { _keep, ...rest } = m;
-      x.subs = rest as Record<string, number[]>;
-      if (_keep) x.subsKeep = _keep as string[];
+      x.subs = {};
+      for (const [k, vals] of Object.entries(rest)) {
+        x.subs[k] = vals.map((v) => {
+          const [id, n] = String(v).split(":").map(Number);
+          if (n) ((x.subsUpto ??= {})[k] ??= {})[id] = n;
+          return id;
+        });
+      }
+      if (_keep) x.subsKeep = _keep.map(String);
     }
     const achievementList = a.default as Achievement[];
     const dofus = (d.default as Dofus[]).sort((x, y) => x.level - y.level);

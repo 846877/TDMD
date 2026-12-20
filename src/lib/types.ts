@@ -39,6 +39,8 @@ export type Quest = {
   subs?: Record<string, number[]>;
   /** Actions dont l'objectif reste à valider après les sous-quêtes. */
   subsKeep?: string[];
+  /** Sous-quête faite seulement en partie à cet objectif : clé → id → nombre d'actions à faire. */
+  subsUpto?: Record<string, Record<number, number>>;
 };
 
 export type QuestCategory = { name: string; order: number };
