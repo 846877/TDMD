@@ -520,3 +520,30 @@ button.small:disabled { opacity: .5; }
   font-size: 0.82em;
   color: var(--muted);
 }
+
+/* Dofus Ocre : suivi des âmes */
+.mob-img { flex: none; width: 40px; height: 40px; object-fit: contain; filter: drop-shadow(0 0 4px #39ff8822); }
+.mob-img.empty { display: inline-block; border: 1px dashed var(--line); border-radius: 6px; }
+.mob-row .item-body small { display: block; }
+.mob-row.is-done .mob-img { opacity: .45; filter: grayscale(.7); }
+.ocre .filters { align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.ocre .filters .own-it { margin: 0; }
+.own-it.small { align-self: flex-start; margin: 0; padding: 4px 10px; font-size: 12px; }
+
+/* Métiers : ingrédients cochables et banque */
+.res-line { display: flex; align-items: center; gap: 8px; padding: 2px 0; cursor: pointer; font-size: 12px; }
+.res-line input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.res-line .box { width: 16px; height: 16px; }
+.res-line.is-done span.txt { text-decoration: line-through; color: var(--muted); }
+.res-text { font-size: 12px; color: var(--muted); padding: 2px 0; white-space: pre-wrap; }
+.bank-row { display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); font-size: 12px; }
+.bank-row.is-done { border-color: #39ff8855; }
+.bank-row.is-done .bank-name { color: var(--muted); text-decoration: line-through; }
+.bank-row input[type="number"] { width: 78px; padding: 4px 6px; font-family: var(--mono); font-size: 12px; }
+.bank-row .bank-left { font-family: var(--mono); color: var(--gold); min-width: 70px; text-align: right; }
+.bank-row.is-done .bank-left { color: var(--muted); }
+.bank-row .check-hit input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.bank-head { display: grid; grid-template-columns: auto 1fr auto auto; gap: 8px; padding: 0 10px; font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+.bank-list { gap: 4px; margin-bottom: 10px; }
+.bank-cat { font-size: 12px; color: var(--cyan); margin: 4px 0 2px; }
+.bank-name.harvest { color: var(--gold); }

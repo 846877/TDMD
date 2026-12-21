@@ -21,6 +21,8 @@ export function QuestsTab({ data, openQuest }: { data: AllData; openQuest: (id: 
   const [category, setCategory] = useState<number | null>(null);
   const [maxLevel, setMaxLevel] = useState(200);
   const [hideDone, setHideDone] = useState(false);
+  const [confirmAll, setConfirmAll] = useState(false);
+  const [lastBulk, setLastBulk] = useState<{ n: number; prev: { key: string; step: number; done: boolean }[] } | null>(null);
   const profile = useSyncExternalStore(progressStore.subscribe, () => progressStore.profile());
   const reader = progressStore.reader();
 
@@ -63,6 +65,14 @@ export function QuestsTab({ data, openQuest }: { data: AllData; openQuest: (id: 
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data, s, category, maxLevel, hideDone, profile.progress]);
+
+  // « Tout cocher » : marque d'un coup les quêtes affichées (catégorie + filtres en cours).
+  const todo = quests.filter((q) => !reader.isQuestFinished(q.id));
+  const markAll = () => {
+    const prev = progressStore.setMany(todo.map((q) => ({ key: `quest:${q.id}`, step: questTotal(data, q.id), done: true })));
+    setLastBulk({ n: todo.length, prev });
+    setConfirmAll(false);
+  };
 
   const totalDone = [...stats.values()].reduce((n, x) => n + x.done, 0);
 
@@ -113,7 +123,7 @@ export function QuestsTab({ data, openQuest }: { data: AllData; openQuest: (id: 
                   const st = stats.get(c.id)!;
                   const pct = Math.round((st.done / st.total) * 100);
                   return (
-                    <button key={c.id} className={`cat-row ${pct === 100 ? "is-complete" : ""}`} onClick={() => setCategory(c.id)}>
+                    <button key={c.id} className={`cat-row ${pct === 100 ? "is-complete" : ""}`} onClick={() => { setCategory(c.id); setConfirmAll(false); setLastBulk(null); }}>
                       <span className="cat-name">{c.name}</span>
                       <span className="cat-count">{st.done}/{st.total}</span>
                       <span className="mini-bar"><span style={{ width: `${pct}%` }} /></span>
@@ -146,6 +156,24 @@ export function QuestsTab({ data, openQuest }: { data: AllData; openQuest: (id: 
               <input type="number" min={1} max={200} value={maxLevel} onChange={(e) => setMaxLevel(Number(e.target.value) || 200)} />
             </label>
           </div>
+          {todo.length > 0 && !confirmAll && (
+            <button className="ghost own-it" onClick={() => setConfirmAll(true)}>
+              <IconCheck size={13} /> Tout cocher{s || maxLevel < 200 ? " (quêtes affichées)" : ""}
+            </button>
+          )}
+          {confirmAll && (
+            <div className="own-confirm">
+              <span>Marquer {todo.length} quête{todo.length > 1 ? "s" : ""} comme faite{todo.length > 1 ? "s" : ""} ?</span>
+              <button className="primary" onClick={markAll}>Oui, tout cocher</button>
+              <button className="ghost" onClick={() => setConfirmAll(false)}>Non</button>
+            </div>
+          )}
+          {lastBulk && (
+            <div className="own-confirm done">
+              <span><IconCheck size={13} /> {lastBulk.n} quête{lastBulk.n > 1 ? "s" : ""} cochée{lastBulk.n > 1 ? "s" : ""}.</span>
+              <button className="ghost" onClick={() => { progressStore.setMany(lastBulk.prev); setLastBulk(null); }}>Annuler</button>
+            </div>
+          )}
           <small className="muted">{quests.length} quêtes · clique sur une quête pour voir son détail, coche celles déjà faites</small>
           <div className="list">
             {quests.slice(0, 200).map((q) => <Row key={q.id} q={q} />)}

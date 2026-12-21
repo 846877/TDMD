@@ -17,6 +17,7 @@ import { applyWindowMode, rememberWindow } from "./lib/window";
 import { OverviewView } from "./views/OverviewView";
 import { QuestsTab } from "./views/QuestsTab";
 import { QuestDetail } from "./views/QuestDetail";
+import { OcreView } from "./views/OcreView";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import "@fontsource-variable/jetbrains-mono";
 import "@fontsource-variable/nunito";
@@ -40,6 +41,10 @@ type Ui = {
   guide: string | null;
   /** Vue d'ensemble ouverte par-dessus l'onglet courant. */
   overview: RouteTarget | null;
+  /** Vues d'ensemble ouvertes avant celle affichée (bouton retour). */
+  ovBack?: RouteTarget[];
+  /** Suivi des âmes du Dofus Ocre ouvert (onglet Dofus). */
+  ocre?: boolean;
   /** Fiches de quêtes ouvertes (la dernière est affichée). */
   quests?: number[];
   /** Mode mini : petite fenêtre dans un coin de l'écran. */
@@ -60,9 +65,16 @@ export default function App() {
   const [data, setData] = useState<AllData | null>(null);
   // Revient en haut de la page quand on change d'écran.
   const contentRef = useRef<HTMLElement>(null);
+  // Position de défilement des vues d'ensemble quittées, pour y revenir au même endroit.
+  const ovScroll = useRef<number[]>([]);
+  const restoreScroll = useRef<number | null>(null);
+  const qScroll = useRef<number[]>([]);
   useEffect(() => {
+    const y = restoreScroll.current ?? 0;
+    restoreScroll.current = null;
     contentRef.current?.scrollTo(0, 0);
-  }, [ui.tab, ui.guide, ui.overview, ui.quests?.length]);
+    if (y) requestAnimationFrame(() => contentRef.current?.scrollTo(0, y));
+  }, [ui.tab, ui.guide, ui.overview, ui.ocre, ui.quests?.length]);
   const profile = useSyncExternalStore(progressStore.subscribe, () => progressStore.profile());
 
   useEffect(() => {
@@ -108,7 +120,7 @@ export default function App() {
     progressStore.addActive(id, t);
     openGuide(id);
   };
-  const showOverview = (t: RouteTarget) => setUi({ ...ui, overview: t });
+  const showOverview = (t: RouteTarget) => setUi({ ...ui, overview: t, ovBack: [] });
   const activeCount = profile.active.length;
   const guideExists = ui.guide && profile.active.some((a) => a.id === ui.guide);
 
@@ -122,7 +134,10 @@ export default function App() {
 
   let content: React.ReactNode;
   const questStack = ui.quests ?? [];
-  const openQuest = (id: number) => setUi({ ...ui, quests: [...questStack, id] });
+  const openQuest = (id: number) => {
+    qScroll.current = [...qScroll.current.slice(0, questStack.length), contentRef.current?.scrollTop ?? 0];
+    setUi({ ...ui, quests: [...questStack, id] });
+  };
   if (!data) {
     content = <div className="loading"><div className="spinner" />chargement des données du jeu…</div>;
   } else if (questStack.length) {
@@ -130,15 +145,29 @@ export default function App() {
       <QuestDetail
         data={data}
         questId={questStack[questStack.length - 1]}
-        onBack={() => setUi({ ...ui, quests: questStack.slice(0, -1) })}
+        onBack={() => {
+          restoreScroll.current = qScroll.current[questStack.length - 1] ?? null;
+          qScroll.current = qScroll.current.slice(0, questStack.length - 1);
+          setUi({ ...ui, quests: questStack.slice(0, -1) });
+        }}
         openQuest={openQuest}
         follow={follow}
       />
     );
   } else if (ui.overview) {
     content = (
-      <OverviewView data={data} target={ui.overview} onBack={() => setUi({ ...ui, overview: null })} onFollow={openGuide}
-        openQuest={openQuest} openTarget={(t) => setUi({ ...ui, overview: t })} />
+      <OverviewView data={data} target={ui.overview}
+        onBack={() => {
+          // Revient à la vue d'ensemble précédente (ex. : Dorigami après « Mais où sont les Dofus ? »).
+          const back = ui.ovBack ?? [];
+          restoreScroll.current = ovScroll.current.pop() ?? null;
+          setUi({ ...ui, overview: back[back.length - 1] ?? null, ovBack: back.slice(0, -1) });
+        }}
+        onFollow={openGuide}
+        openQuest={openQuest} openTarget={(t) => {
+          ovScroll.current = [...ovScroll.current.slice(0, (ui.ovBack ?? []).length), contentRef.current?.scrollTop ?? 0];
+          setUi({ ...ui, overview: t, ovBack: [...(ui.ovBack ?? []), ui.overview!] });
+        }} />
     );
   } else if (ui.tab === "current") {
     content = guideExists ? (
@@ -161,8 +190,10 @@ export default function App() {
         }}
       />
     );
+  } else if (ui.tab === "dofus" && ui.ocre) {
+    content = <OcreView onBack={() => setUi({ ...ui, ocre: false })} />;
   } else if (ui.tab === "dofus") {
-    content = <DofusTab data={data} overview={showOverview} />;
+    content = <DofusTab data={data} overview={showOverview} openOcre={() => setUi({ ...ui, ocre: true })} />;
   } else if (ui.tab === "quests") {
     content = <QuestsTab data={data} openQuest={openQuest} />;
   } else if (ui.tab === "achievements") {
@@ -194,7 +225,7 @@ export default function App() {
             role="tab"
             aria-selected={ui.tab === t.id && !ui.overview && !questStack.length}
             className={ui.tab === t.id && !ui.overview && !questStack.length ? "on" : ""}
-            onClick={() => setUi({ ...ui, tab: t.id, guide: t.id === "current" && ui.tab === "current" ? null : ui.guide, overview: null, quests: [] })}
+            onClick={() => setUi({ ...ui, tab: t.id, guide: t.id === "current" && ui.tab === "current" ? null : ui.guide, overview: null, ovBack: [], ocre: false, quests: [] })}
           >
             {t.icon}
             <span>{t.label}</span>

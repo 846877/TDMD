@@ -1,5 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { IconBack, IconCart, IconCopy, IconHammer, IconPin, IconSun } from "../components/Icons";
+import { IconBack, IconCart, IconCheck, IconCopy, IconHammer, IconPin, IconSun } from "../components/Icons";
+import { normalize } from "../lib/guides";
 import { craftXp, craftsNeeded, xpAt } from "../lib/jobxp";
 import { progressStore } from "../lib/progress";
 
@@ -81,6 +82,67 @@ const tierLevel = (t: string) => Math.max(1, Number(/Lvl\s*(\d+)/.exec(t)?.[1] ?
 const MONTHS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
 const dayLabel = (md: string) => { const [m, d] = md.split("-").map(Number); return `${d} ${MONTHS[m - 1]}`; };
 
+/** « 2 843x Ortie » → { need: 2843, name: "Ortie" }. */
+function parseRes(line: string) {
+  const m = /^\s*-?\s*([\d\s\u00a0\u202f]+?)\s*x\s*(.+?)\s*$/i.exec(line);
+  if (!m) return null;
+  const need = Number(m[1].replace(/\D/g, ""));
+  return need > 0 ? { need, name: m[2] } : null;
+}
+
+// Banque de ressources : quantité possédée, partagée entre tous les métiers.
+const bankKey = (name: string) => `bank:${normalize(name).trim()}`;
+const bankQty = (name: string) => progressStore.profile().progress[bankKey(name)]?.step ?? 0;
+const setBank = (name: string, qty: number) => {
+  const q = Math.max(0, Math.round(qty) || 0);
+  progressStore.setMany([{ key: bankKey(name), step: q, done: q > 0 }]);
+};
+
+/** Une ressource à réunir : case « je l'ai », quantité en banque et ce qu'il reste à trouver. */
+function BankRow({ name, need, harvest }: { name: string; need: number; harvest?: boolean }) {
+  const have = bankQty(name);
+  const [draft, setDraft] = useState(String(have || ""));
+  useEffect(() => setDraft(String(have || "")), [have]);
+  const ok = have >= need;
+  const commit = (v: string) => setBank(name, Number(v.replace(/\D/g, "")));
+  return (
+    <div className={`bank-row ${ok ? "is-done" : ""}`}>
+      <label className="check-hit" title={ok ? "Décocher" : "J'ai déjà tout"}>
+        <input type="checkbox" checked={ok} onChange={() => setBank(name, ok ? 0 : need)} />
+        <span className="box"><IconCheck size={12} /></span>
+      </label>
+      <span className={`bank-name ${harvest ? "harvest" : ""}`}>{fmtN(need)}× {name}</span>
+      <input type="number" min={0} placeholder="j'ai" title="Quantité que tu as déjà" value={draft}
+        onChange={(e) => setDraft(e.target.value)} onBlur={(e) => commit(e.currentTarget.value)}
+        onKeyDown={(e) => { if (e.key === "Enter") commit(e.currentTarget.value); }} />
+      <span className="bank-left">{ok ? "ok" : `reste ${fmtN(need - have)}`}</span>
+    </div>
+  );
+}
+
+/** Ressources d'un palier : chaque ligne « 1635x Sauge » se coche. */
+function ResLines({ text, prefix }: { text?: string; prefix: string }) {
+  if (!text) return null;
+  return (
+    <span className="res-lines">
+      {String(text).split("\n").map((line, i) => {
+        if (!line.trim()) return null;
+        const r = parseRes(line);
+        if (!r) return <div key={i} className="res-text">{line}</div>;
+        const k = `${prefix}:${i}`;
+        const ok = progressStore.reader().isExtraDone(k);
+        return (
+          <label key={i} className={`res-line ${ok ? "is-done" : ""}`}>
+            <input type="checkbox" checked={ok} onChange={() => progressStore.setExtraDone(k, !ok)} />
+            <span className="box"><IconCheck size={11} /></span>
+            <span className="txt">{fmtN(r.need)}× {r.name}</span>
+          </label>
+        );
+      })}
+    </span>
+  );
+}
+
 function Lines({ text }: { text?: string | number }) {
   if (text === undefined || text === "") return null;
   return <span className="pre">{String(text)}</span>;
@@ -114,7 +176,10 @@ function JobView({ data, job, onBack }: { data: JobsData; job: Job; onBack: () =
   for (const t of rush) for (const [id, q] of t.r.ings) shopping.set(id, (shopping.get(id) ?? 0) + q * t.count);
   const shopList = [...shopping.entries()].sort((a, b) => b[1] - a[1]);
   const copyList = async () => {
-    const txt = `Rush ${job.name} ${lvl} → 200 (TDMD)\n` + shopList.map(([id, n]) => `- ${fmtN(n)}x ${data.items[id]?.name ?? id}`).join("\n");
+    const txt = `Rush ${job.name} ${lvl} → 200 (TDMD)\n` + shopList
+      .map(([id, n]) => ({ name: data.items[id]?.name ?? `#${id}`, left: n - bankQty(data.items[id]?.name ?? `#${id}`) }))
+      .filter((x) => x.left > 0)
+      .map((x) => `- ${fmtN(x.left)}x ${x.name}`).join("\n");
     try { await navigator.clipboard.writeText(txt); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { /* presse-papiers indisponible */ }
   };
 
@@ -216,7 +281,7 @@ function JobView({ data, job, onBack }: { data: JobsData; job: Job; onBack: () =
                     {r.xp !== undefined && <span className="badge dim">{r.xp} XP / récolte</span>}
                   </div>
                   {r.craft && <div className="job-kv"><em>Crafts</em><Lines text={r.craft} /></div>}
-                  {r.total && <div className="job-kv"><em>Ressources</em><Lines text={r.total} /></div>}
+                  {r.total && <div className="job-kv"><em>Ressources</em><ResLines text={r.total} prefix={`jobres:${job.id}:${mode}:${r.tier}`} /></div>}
                   {mode === "farm" && r.steps && <div className="job-kv steps"><em>Étapes</em><Lines text={r.steps} /></div>}
                   {mode === "farm" && r.xpsteps && <div className="job-kv"><em>Repères XP</em><Lines text={r.xpsteps} /></div>}
                 </div>
@@ -225,15 +290,17 @@ function JobView({ data, job, onBack }: { data: JobsData; job: Job; onBack: () =
           </div>
           {(mode === "achat" || !guide.modes.achat) && guide.pack.groups.length > 0 && (
             <>
-              <h3 className="section"><IconCart size={14} /> Pack complet 1 → 200 <span>à acheter</span></h3>
-              <div className="job-pack">
-                {guide.pack.groups.map((g) => (
-                  <div key={g.cat} className="job-pack-group">
-                    <strong>{g.cat}</strong>
-                    <ul>{g.items.map((it) => <li key={it}>{it}</li>)}</ul>
-                  </div>
-                ))}
-              </div>
+              <h3 className="section"><IconCart size={14} /> Pack complet 1 → 200 <span>à réunir</span></h3>
+              <p className="hint">Coche ce que tu as déjà, ou note combien tu en as : TDMD calcule ce qu'il te reste à trouver. Ta banque est partagée entre tous les métiers.</p>
+              {guide.pack.groups.map((g) => (
+                <div key={g.cat} className="list bank-list">
+                  <strong className="bank-cat">{g.cat}</strong>
+                  {g.items.map((it) => {
+                    const r = parseRes(it);
+                    return r ? <BankRow key={it} name={r.name} need={r.need} /> : <div key={it} className="res-text">{it}</div>;
+                  })}
+                </div>
+              ))}
             </>
           )}
           {upcoming.length > 0 && (
@@ -287,14 +354,11 @@ function JobView({ data, job, onBack }: { data: JobsData; job: Job; onBack: () =
           </div>
           <h3 className="section"><IconCart size={14} /> Liste de courses <span>{shopList.length} ressources</span></h3>
           <button className="ghost own-it" onClick={copyList}><IconCopy size={13} /> {copied ? "Liste copiée !" : "Copier la liste"}</button>
-          <div className="job-pack">
-            <div className="job-pack-group wide">
-              <ul>
-                {shopList.map(([id, n]) => (
-                  <li key={id} className={data.items[id]?.harvest ? "harvest" : ""}>{fmtN(n)}× {data.items[id]?.name ?? `#${id}`}</li>
-                ))}
-              </ul>
-            </div>
+          <p className="hint">Coche ce que tu as déjà, ou note combien tu en as : la liste copiée ne garde que ce qui manque.</p>
+          <div className="list bank-list">
+            {shopList.map(([id, n]) => (
+              <BankRow key={id} name={data.items[id]?.name ?? `#${id}`} need={n} harvest={!!data.items[id]?.harvest} />
+            ))}
           </div>
           <p className="hint sub"><span className="ing harvest">vert</span> = ressource récoltable par un métier, le reste vient des monstres ou d'un autre craft.</p>
         </>
