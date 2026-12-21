@@ -1,5 +1,5 @@
 import { useState, useSyncExternalStore } from "react";
-import { IconBack, IconCheck, IconCopy, IconExpand, IconLink, IconNext } from "../components/Icons";
+import { IconBack, IconCheck, IconCopy, IconEgg, IconExpand, IconLink, IconNext } from "../components/Icons";
 import { TargetIcon } from "../components/TargetIcon";
 import type { AllData } from "../lib/guides";
 import { progressStore } from "../lib/progress";
@@ -15,11 +15,13 @@ export function MiniView({
   guideId,
   setGuide,
   onExpand,
+  tabs,
 }: {
   data: AllData;
   guideId: string | null;
   setGuide: (id: string) => void;
   onExpand: () => void;
+  tabs?: React.ReactNode;
 }) {
   const profile = useSyncExternalStore(progressStore.subscribe, () => progressStore.profile());
   const id = guideId && profile.active.some((a) => a.id === guideId) ? guideId : (profile.active[0]?.id ?? null);
@@ -55,6 +57,7 @@ export function MiniView({
         )}
         <button className="mini-icon" onClick={onExpand} title="Agrandir" aria-label="Agrandir"><IconExpand size={14} /></button>
       </div>
+      {tabs}
 
       {route?.needsBreed && (
         <div className="breed-ask mini-breed">
@@ -63,7 +66,7 @@ export function MiniView({
         </div>
       )}
       {!active ? (
-        <div className="mini-empty">Aucun guide en cours. <button className="link-btn" onClick={onExpand}>Choisir un Dofus</button></div>
+        <div className="mini-empty"><span>Aucun guide en cours. Choisis un Dofus dans l'onglet <IconEgg size={12} /> Dofus ci-dessus.</span></div>
       ) : !step ? (
         <div className="mini-empty"><IconCheck /> Parcours terminé !</div>
       ) : (

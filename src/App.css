@@ -547,3 +547,17 @@ button.small:disabled { opacity: .5; }
 .bank-list { gap: 4px; margin-bottom: 10px; }
 .bank-cat { font-size: 12px; color: var(--cyan); margin: 4px 0 2px; }
 .bank-name.harvest { color: var(--gold); }
+.job-slider { -webkit-appearance: none; appearance: none; width: 100%; height: 6px; margin: 4px 0 2px; border-radius: 99px; cursor: pointer;
+  background: linear-gradient(90deg, var(--gold) var(--p), var(--line) var(--p)); box-shadow: 0 0 8px #39ff8826; outline: none; }
+.job-slider::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%; background: var(--gold); border: 2px solid #04140a; box-shadow: 0 0 10px var(--gold); }
+.job-slider:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--cyan); outline-offset: 2px; }
+
+/* Mode mini : menu complet en petit */
+.mini-tabs { flex: none; display: grid; grid-template-columns: repeat(6, 1fr); gap: 3px; padding: 2px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); }
+.mini-tabs button { position: relative; display: grid; place-items: center; height: 24px; padding: 0; border: 1px solid transparent; border-radius: 4px; background: none; color: var(--muted); }
+.mini-tabs button svg { width: 14px; height: 14px; }
+.mini-tabs button:hover { color: var(--gold); }
+.mini-tabs button.on { color: var(--gold); border-color: #39ff8866; background: #39ff8814; box-shadow: 0 0 6px #39ff8826; }
+.mini-tabs .count { position: absolute; top: -3px; right: 2px; min-width: 12px; height: 12px; padding: 0 3px; border-radius: 99px; font-size: 8.5px; line-height: 12px; font-family: var(--mono); color: #04140a; background: var(--cyan); }
+.mini-full { gap: 5px; }
+.mini-content { flex: 1; min-height: 0; padding: 4px 2px 8px; zoom: 0.82; }

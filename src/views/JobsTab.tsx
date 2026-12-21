@@ -208,17 +208,24 @@ function JobView({ data, job, onBack }: { data: JobsData; job: Job; onBack: () =
 
       <div className="job-level">
         <span>Mon niveau</span>
-        <button className="ghost" onClick={() => set(lvl - 10)}>-10</button>
-        <button className="ghost" onClick={() => set(lvl - 1)}>-1</button>
+        <button className="ghost" onClick={() => set(1)} title="Niveau 1">Min</button>
         <input
           type="number" min={1} max={200} value={draft}
           onChange={(e) => setDraft(e.target.value)}
           onBlur={(e) => { set(Number(e.currentTarget.value)); setDraft(String(progressStore.jobLevel(job.id))); }}
           onKeyDown={(e) => { if (e.key === "Enter") { set(Number(e.currentTarget.value)); setDraft(String(progressStore.jobLevel(job.id))); } }}
         />
-        <button className="ghost" onClick={() => set(lvl + 1)}>+1</button>
-        <button className="ghost" onClick={() => set(lvl + 10)}>+10</button>
+        <button className="ghost" onClick={() => set(200)} title="Niveau 200">Max</button>
       </div>
+      <input
+        className="job-slider" type="range" min={1} max={200} value={Number(draft) || 1}
+        style={{ "--p": `${(((Number(draft) || 1) - 1) / 199) * 100}%` } as React.CSSProperties}
+        aria-label="Niveau du métier"
+        onChange={(e) => setDraft(e.target.value)}
+        onPointerUp={(e) => set(Number(e.currentTarget.value))}
+        onKeyUp={(e) => set(Number(e.currentTarget.value))}
+        onBlur={(e) => set(Number(e.currentTarget.value))}
+      />
 
       {job.mage && (
         <p className="job-note">

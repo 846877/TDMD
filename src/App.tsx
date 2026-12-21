@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { UpdateBanner, VersionBar } from "./components/UpdateBanner";
-import { IconEgg, IconGuild, IconHammer, IconMinimize, IconPlay, IconScroll, IconTrophy } from "./components/Icons";
+import { IconEgg, IconExpand, IconGuild, IconHammer, IconMinimize, IconPlay, IconScroll, IconTrophy } from "./components/Icons";
 import { GuildTab } from "./views/GuildTab";
 import { guildStore } from "./lib/guildStore";
 import { loadData, type AllData } from "./lib/guides";
@@ -124,14 +124,6 @@ export default function App() {
   const activeCount = profile.active.length;
   const guideExists = ui.guide && profile.active.some((a) => a.id === ui.guide);
 
-  if (ui.mini) {
-    return data ? (
-      <MiniView data={data} guideId={ui.guide} setGuide={(id) => setUi({ ...ui, guide: id })} onExpand={toggleMini} />
-    ) : (
-      <div className="mini"><div className="mini-empty">chargement…</div></div>
-    );
-  }
-
   let content: React.ReactNode;
   const questStack = ui.quests ?? [];
   const openQuest = (id: number) => {
@@ -204,6 +196,44 @@ export default function App() {
     content = <JobsTab />;
   }
 
+  const goTab = (id: Tab) =>
+    setUi({ ...ui, tab: id, guide: id === "current" && ui.tab === "current" ? null : ui.guide, overview: null, ovBack: [], ocre: false, quests: [] });
+  const onTab = ui.tab;
+  const tabOn = (id: Tab) => onTab === id && !ui.overview && !questStack.length;
+
+  if (ui.mini) {
+    // Mode mini : tout le menu en petit. « En cours » garde l'affichage guide compact.
+    const tabs = (
+      <nav className="mini-tabs" role="tablist">
+        {TABS.map((t) => (
+          <button key={t.id} role="tab" aria-selected={tabOn(t.id)} className={tabOn(t.id) ? "on" : ""} title={t.label}
+            onClick={() => (t.id === "current" ? setUi({ ...ui, tab: "current", overview: null, ovBack: [], ocre: false, quests: [] }) : goTab(t.id))}>
+            {t.icon}
+            {t.id === "current" && activeCount > 0 && <span className="count">{activeCount}</span>}
+          </button>
+        ))}
+      </nav>
+    );
+    if (!data) return <div className="mini"><div className="mini-empty">chargement…</div></div>;
+    if (tabOn("current")) {
+      return <MiniView data={data} guideId={ui.guide} setGuide={(id) => setUi({ ...ui, guide: id })} onExpand={toggleMini} tabs={tabs} />;
+    }
+    return (
+      <div className="mini mini-full">
+        <div className="mini-head">
+          <div className="mini-target" data-tauri-drag-region title="Glisser pour déplacer">
+            <span>&gt;_ TDMD · {TABS.find((t) => t.id === ui.tab)?.label}</span>
+          </div>
+          <button className="mini-icon" onClick={toggleMini} title="Agrandir" aria-label="Agrandir"><IconExpand size={14} /></button>
+        </div>
+        {tabs}
+        <main className="content mini-content" ref={contentRef}>
+          <ErrorBoundary onReset={() => setUi({ ...ui, tab: "current", guide: null, overview: null, quests: [] })}>{content}</ErrorBoundary>
+        </main>
+      </div>
+    );
+  }
+
   return (
     <div className="app">
       <header className="top">
@@ -223,9 +253,9 @@ export default function App() {
           <button
             key={t.id}
             role="tab"
-            aria-selected={ui.tab === t.id && !ui.overview && !questStack.length}
-            className={ui.tab === t.id && !ui.overview && !questStack.length ? "on" : ""}
-            onClick={() => setUi({ ...ui, tab: t.id, guide: t.id === "current" && ui.tab === "current" ? null : ui.guide, overview: null, ovBack: [], ocre: false, quests: [] })}
+            aria-selected={tabOn(t.id)}
+            className={tabOn(t.id) ? "on" : ""}
+            onClick={() => goTab(t.id)}
           >
             {t.icon}
             <span>{t.label}</span>
