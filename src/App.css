@@ -604,3 +604,8 @@ button.small:disabled { opacity: .5; }
 .cmp-detail { display: flex; flex-direction: column; gap: 2px; padding: 6px 0 8px 12px; border-left: 1px dashed var(--line); margin-left: 8px; }
 .cmp-row.q { background: none; font-size: 11.5px; }
 .own-confirm input { flex: 1; min-width: 120px; padding: 5px 8px; }
+.multi-toast { position: fixed; left: 50%; bottom: 34px; transform: translateX(-50%); z-index: 50; max-width: 90vw; padding: 6px 12px; border-radius: 6px; font-family: var(--mono); font-size: 11.5px; background: #04140aee; border: 1px solid var(--gold); color: var(--gold); box-shadow: 0 0 12px #39ff8844; }
+.multi-toast.ko { border-color: #ff6b8b; color: #ff6b8b; box-shadow: 0 0 12px #ff6b8b44; }
+.win-row .item-body { flex: 1 1 140px; min-width: 0; }
+.win-row .item-body small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.win-row select { max-width: 150px; padding: 4px 6px; font-size: 11.5px; }

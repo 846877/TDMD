@@ -1,5 +1,5 @@
-import { useSyncExternalStore } from "react";
-import { cycleProfile, multiStore, prettyCombo, switchTo } from "../lib/multi";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { cycleProfile, lastEvent, multiStore, prettyCombo, switchTo } from "../lib/multi";
 import { progressStore } from "../lib/progress";
 import { IconCheck } from "./Icons";
 
@@ -51,4 +51,18 @@ export function MiniProfileBtn() {
       {profile.name.slice(0, 8)}
     </button>
   );
+}
+
+/** Petit message quelques secondes après un changement de perso (raccourci ou clic). */
+export function MultiToast() {
+  useSyncExternalStore(multiStore.subscribe, () => lastEvent);
+  const [, tick] = useState(0);
+  const ev = lastEvent;
+  useEffect(() => {
+    if (!ev) return;
+    const t = setTimeout(() => tick((n) => n + 1), 3200);
+    return () => clearTimeout(t);
+  }, [ev]);
+  if (!ev || Date.now() - ev.at > 3000) return null;
+  return <div className={`multi-toast ${ev.ok ? "ok" : "ko"}`} role="status">{ev.text}</div>;
 }

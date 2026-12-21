@@ -19,7 +19,7 @@ import { QuestsTab } from "./views/QuestsTab";
 import { QuestDetail } from "./views/QuestDetail";
 import { OcreView } from "./views/OcreView";
 import { MultiView } from "./views/MultiView";
-import { MiniProfileBtn, ProfileStrip } from "./components/MultiBits";
+import { MiniProfileBtn, MultiToast, ProfileStrip } from "./components/MultiBits";
 import { applyHotkeys } from "./lib/multi";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import "@fontsource-variable/jetbrains-mono";
@@ -225,7 +225,7 @@ export default function App() {
     );
     if (!data) return <div className="mini"><div className="mini-empty">chargement…</div></div>;
     if (tabOn("current")) {
-      return <MiniView data={data} guideId={ui.guide} setGuide={(id) => setUi({ ...ui, guide: id })} onExpand={toggleMini} tabs={tabs} />;
+      return <><MiniView data={data} guideId={ui.guide} setGuide={(id) => setUi({ ...ui, guide: id })} onExpand={toggleMini} tabs={tabs} /><MultiToast /></>;
     }
     return (
       <div className="mini mini-full">
@@ -240,6 +240,7 @@ export default function App() {
         <main className="content mini-content" ref={contentRef}>
           <ErrorBoundary onReset={() => setUi({ ...ui, tab: "current", guide: null, overview: null, quests: [] })}>{content}</ErrorBoundary>
         </main>
+        <MultiToast />
       </div>
     );
   }
@@ -278,6 +279,7 @@ export default function App() {
       <main className="content" ref={contentRef}>
         <ErrorBoundary onReset={() => setUi({ tab: "current", guide: null, overview: null, quests: [] })}>{content}</ErrorBoundary>
       </main>
+      <MultiToast />
       <VersionBar />
     </div>
   );

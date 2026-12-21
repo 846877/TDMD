@@ -12,6 +12,12 @@ fn focus_game_window(name: String) -> bool {
     winfocus::focus_game_window(&name)
 }
 
+/// Multi-compte : passe au premier plan une fenêtre précise (choisie dans la liste détectée).
+#[tauri::command]
+fn focus_game_window_id(id: i64) -> bool {
+    winfocus::focus_game_window_id(id)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -19,7 +25,7 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
-        .invoke_handler(tauri::generate_handler![list_game_windows, focus_game_window])
+        .invoke_handler(tauri::generate_handler![list_game_windows, focus_game_window, focus_game_window_id])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

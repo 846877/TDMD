@@ -1,8 +1,8 @@
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { IconBack, IconCheck, IconNext } from "../components/Icons";
 import { DofusImage } from "../components/TargetIcon";
 import type { AllData } from "../lib/guides";
-import { comboFromEvent, hotkeyErrors, listGameWindows, multiStore, prettyCombo, switchTo, windowNameOf } from "../lib/multi";
+import { applyHotkeys, comboFromEvent, focusWindow, pauseHotkeys, hotkeyErrors, listGameWindows, multiStore, prettyCombo, switchTo, windowNameOf, type GameWin } from "../lib/multi";
 import { progressStore, readerOf } from "../lib/progress";
 import { collect, targetProgress, type RouteTarget } from "../lib/route";
 
@@ -10,7 +10,11 @@ const isTauri = () => typeof window !== "undefined" && "__TAURI_INTERNALS__" in 
 
 /** Bouton qui enregistre la prochaine combinaison de touches. */
 function HotkeyInput({ value, onChange }: { value?: string; onChange: (v: string | undefined) => void }) {
-  const [rec, setRec] = useState(false);
+  const [rec, setRecState] = useState(false);
+  const setRec = (on: boolean) => {
+    setRecState(on);
+    void (on ? pauseHotkeys() : applyHotkeys());
+  };
   return (
     <span className="hk">
       <button className={`hk-btn ${rec ? "rec" : ""}`} onClick={() => setRec(!rec)}
@@ -36,7 +40,30 @@ export function MultiView({ data, onBack, overview }: { data: AllData; onBack: (
   const multi = useSyncExternalStore(multiStore.subscribe, multiStore.get);
   const profiles = progressStore.profiles();
   const team = progressStore.team();
-  const [wins, setWins] = useState<{ title: string; exe: string }[] | null>(null);
+  const [wins, setWins] = useState<GameWin[] | null>(null);
+  const [scanning, setScanning] = useState(false);
+  const scan = async () => { setScanning(true); setWins(await listGameWindows()); setScanning(false); };
+  // Détection à l'ouverture, puis toutes les 5 s tant que l'écran est ouvert (fenêtres lancées ou fermées).
+  useEffect(() => {
+    void scan();
+    const t = setInterval(() => void listGameWindows().then(setWins), 5000);
+    return () => clearInterval(t);
+  }, []);
+  /** Perso associé à une fenêtre (son pseudo correspond au nom cherché du perso). */
+  const ownerOf = (w: GameWin) => profiles.find((p) => windowNameOf(p.id).toLowerCase() === w.pseudo.toLowerCase());
+  const assign = (w: GameWin, pid: string) => {
+    const windowName = { ...multiStore.get().windowName };
+    for (const p of profiles) if (windowNameOf(p.id).toLowerCase() === w.pseudo.toLowerCase()) windowName[p.id] = `__aucune__${p.id}`;
+    if (pid) windowName[pid] = w.pseudo;
+    multiStore.set({ windowName });
+  };
+  const createFrom = (w: GameWin) => {
+    const cur = progressStore.profile().id;
+    progressStore.addProfile(w.pseudo);
+    const pid = progressStore.profile().id;
+    multiStore.set({ windowName: { ...multiStore.get().windowName, [pid]: w.pseudo } });
+    progressStore.switchProfile(cur);
+  };
   const [tested, setTested] = useState<Record<string, boolean>>({});
   const [open, setOpen] = useState<string | null>(null);
   const [newName, setNewName] = useState("");
@@ -125,15 +152,19 @@ export function MultiView({ data, onBack, overview }: { data: AllData; onBack: (
               if (v) hotkeys[p.id] = v; else delete hotkeys[p.id];
               multiStore.set({ hotkeys });
             }} />
-            {multi.focusGame && (
-              <>
-                <input className="hk-win" placeholder={p.name} title="Nom tel qu'il apparaît dans le titre de la fenêtre du jeu"
-                  value={multi.windowName[p.id] ?? ""} onChange={(e) => multiStore.set({ windowName: { ...multi.windowName, [p.id]: e.target.value } })} />
-                <button className="ghost hk-test" onClick={async () => setTested({ ...tested, [p.id]: await switchTo(p.id, true) })}>
-                  {tested[p.id] === undefined ? "Tester" : tested[p.id] ? "OK" : "introuvable"}
-                </button>
-              </>
-            )}
+            {multi.focusGame && (() => {
+              const w = wins?.find((x) => x.pseudo.toLowerCase() === windowNameOf(p.id).toLowerCase());
+              return (
+                <>
+                  <span className={`badge ${w ? "ok" : "dim"}`} title={w ? w.title : "Aucune fenêtre associée : associe-la dans la liste ci-dessous"}>
+                    {w ? "fenêtre trouvée" : "pas de fenêtre"}
+                  </span>
+                  <button className="ghost hk-test" onClick={async () => setTested({ ...tested, [p.id]: await switchTo(p.id, true) })}>
+                    {tested[p.id] === undefined ? "Tester" : tested[p.id] ? "OK" : "raté"}
+                  </button>
+                </>
+              );
+            })()}
           </div>
         ))}
         <div className="hk-row">
@@ -146,26 +177,35 @@ export function MultiView({ data, onBack, overview }: { data: AllData; onBack: (
         </div>
       </div>
       {hotkeyErrors.length > 0 && <p className="hint warn">Raccourci déjà pris par une autre appli : {hotkeyErrors.join(", ")}. Choisis-en un autre.</p>}
-      {multi.focusGame && (
-        <>
-          <button className="ghost own-it" onClick={async () => setWins(await listGameWindows())}>Détecter les fenêtres Dofus ouvertes</button>
-          {wins && (
-            <div className="list">
-              {wins.length === 0 && <small className="muted">{isTauri() ? "Aucune fenêtre Dofus trouvée. Lance le jeu puis réessaie." : "Disponible dans l'appli installée."}</small>}
-              {wins.map((w) => {
-                const owner = profiles.find((p) => w.title.toLowerCase().includes(windowNameOf(p.id).toLowerCase()));
-                return (
-                  <div key={w.title} className="hk-row">
-                    <small>{w.title}</small>
-                    <span className={`badge ${owner ? "ok" : "dim"}`}>{owner ? owner.name : "aucun perso"}</span>
-                  </div>
-                );
-              })}
-              <p className="hint sub">Le titre de la fenêtre du jeu commence par le pseudo du perso. Si un perso n'est pas reconnu, écris son pseudo dans la case à côté de son raccourci.</p>
+      <h3 className="section">Fenêtres Dofus ouvertes <span>{wins ? wins.length : "…"}</span></h3>
+      <p className="hint">
+        TDMD liste les fenêtres de Windows qui appartiennent au jeu (programme Dofus) et lit leur titre, qui commence par le
+        pseudo du perso (« Pseudo - Classe - version »). Il ne lit rien d'autre et n'envoie rien au jeu. Choisis à quel perso
+        correspond chaque fenêtre, ou crée le perso directement depuis la fenêtre.
+      </p>
+      <div className="list">
+        {!isTauri() && <small className="muted">Disponible dans l'appli installée sur Windows.</small>}
+        {isTauri() && wins?.length === 0 && <small className="muted">Aucune fenêtre Dofus trouvée. Lance tes comptes (connectés sur un perso) puis clique sur Actualiser.</small>}
+        {wins?.map((w) => {
+          const owner = ownerOf(w);
+          const exists = profiles.some((p) => p.name.toLowerCase() === w.pseudo.toLowerCase());
+          return (
+            <div key={w.id} className="hk-row win-row">
+              <span className="item-body">
+                <strong>{w.pseudo || w.title}</strong>
+                <small title={w.exe}>{w.title}</small>
+              </span>
+              <select value={owner?.id ?? ""} onChange={(e) => assign(w, e.target.value)} aria-label="Perso associé">
+                <option value="">— associer à un perso —</option>
+                {profiles.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+              </select>
+              {!owner && !exists && w.pseudo && <button className="ghost hk-test" onClick={() => createFrom(w)}>Créer « {w.pseudo} »</button>}
+              <button className="ghost hk-test" onClick={() => void focusWindow(w.id)}>Tester</button>
             </div>
-          )}
-        </>
-      )}
+          );
+        })}
+        <button className="ghost own-it" onClick={() => void scan()} disabled={scanning}>{scanning ? "Recherche…" : "Actualiser la liste"}</button>
+      </div>
 
       {profiles.length > 1 && (
         <>

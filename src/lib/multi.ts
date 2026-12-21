@@ -52,18 +52,43 @@ export const multiStore = {
 export const windowNameOf = (pid: string) =>
   settings.windowName[pid]?.trim() || progressStore.profiles().find((p) => p.id === pid)?.name || "";
 
+export type GameWin = { title: string; exe: string; pseudo: string; id: number };
+
+/** Dernière action multi-compte (affichée quelques secondes pour savoir si le raccourci a marché). */
+export let lastEvent: { text: string; ok: boolean; at: number } | null = null;
+function notify(text: string, ok: boolean) {
+  lastEvent = { text, ok, at: Date.now() };
+  listeners.forEach((l) => l());
+}
+
 /** Passe sur un perso : TDMD affiche sa progression, et sa fenêtre Dofus passe devant si l'option est active. */
-export async function switchTo(pid: string, focus = settings.focusGame) {
+export async function switchTo(pid: string, focus = settings.focusGame, quiet = false) {
   progressStore.switchProfile(pid);
+  const name = progressStore.profiles().find((p) => p.id === pid)?.name ?? "";
   if (focus && isTauri()) {
+    let ok = false;
     try {
       const { invoke } = await import("@tauri-apps/api/core");
-      return await invoke<boolean>("focus_game_window", { name: windowNameOf(pid) });
+      ok = await invoke<boolean>("focus_game_window", { name: windowNameOf(pid) });
     } catch {
-      return false;
+      ok = false;
     }
+    if (!quiet) notify(ok ? `${name} : fenêtre Dofus au premier plan` : `${name} : fenêtre « ${windowNameOf(pid)} » introuvable (Multi-compte → associer)`, ok);
+    return ok;
   }
+  if (!quiet) notify(`Perso affiché : ${name}`, true);
   return false;
+}
+
+/** Passe une fenêtre précise au premier plan (bouton « Tester » de la liste). */
+export async function focusWindow(id: number) {
+  if (!isTauri()) return false;
+  try {
+    const { invoke } = await import("@tauri-apps/api/core");
+    return await invoke<boolean>("focus_game_window_id", { id });
+  } catch {
+    return false;
+  }
 }
 
 export function cycleProfile(dir: 1 | -1) {
@@ -74,7 +99,7 @@ export function cycleProfile(dir: 1 | -1) {
 }
 
 /** Fenêtres Dofus ouvertes (pour aider à faire le lien perso ↔ fenêtre). */
-export async function listGameWindows(): Promise<{ title: string; exe: string }[]> {
+export async function listGameWindows(): Promise<GameWin[]> {
   if (!isTauri()) return [];
   try {
     const { invoke } = await import("@tauri-apps/api/core");
@@ -131,4 +156,15 @@ export function prettyCombo(c?: string) {
     .split("+")
     .map((k) => k.replace(/^Control$/, "Ctrl").replace(/^Digit/, "").replace(/^Key/, "").replace(/^Numpad/, "Pavé "))
     .join(" + ");
+}
+
+/** Pendant qu'on enregistre un raccourci, on coupe les raccourcis globaux (sinon Windows avale la touche). */
+export async function pauseHotkeys() {
+  if (!isTauri()) return;
+  try {
+    const gs = await import("@tauri-apps/plugin-global-shortcut");
+    await gs.unregisterAll();
+  } catch {
+    /* rien à couper */
+  }
 }

@@ -5,6 +5,10 @@
 pub struct GameWindow {
     pub title: String,
     pub exe: String,
+    /// Pseudo du perso : début du titre du jeu (« Pseudo - Classe - version - Release »).
+    pub pseudo: String,
+    /// Identifiant de la fenêtre, pour la passer devant sans ambiguïté.
+    pub id: i64,
 }
 
 #[cfg(windows)]
@@ -12,7 +16,7 @@ mod imp {
     use super::GameWindow;
     use windows_sys::Win32::Foundation::{BOOL, CloseHandle, HWND, LPARAM};
     use windows_sys::Win32::System::Threading::{
-        GetCurrentThreadId, OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
+        GetCurrentProcessId, GetCurrentThreadId, OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
     };
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         BringWindowToTop, EnumWindows, GetForegroundWindow, GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId,
@@ -60,10 +64,14 @@ mod imp {
         unsafe extern "system" fn cb(h: HWND, l: LPARAM) -> BOOL {
             unsafe {
                 let out = &mut *(l as *mut Vec<(HWND, GameWindow)>);
-                if IsWindowVisible(h) != 0 {
+                let mut pid = 0u32;
+                GetWindowThreadProcessId(h, &mut pid);
+                // On ignore les fenêtres de TDMD lui-même.
+                if IsWindowVisible(h) != 0 && pid != GetCurrentProcessId() {
                     let title = title_of(h);
                     if !title.is_empty() {
-                        out.push((h, GameWindow { title, exe: exe_of(h) }));
+                        let pseudo = title.split(" - ").next().unwrap_or("").trim().to_string();
+                        out.push((h, GameWindow { title, exe: exe_of(h), pseudo, id: h as i64 }));
                     }
                 }
             }
@@ -76,9 +84,20 @@ mod imp {
         out
     }
 
+    /// Fenêtre du jeu : exécutable Dofus, ou titre au format du client (« Pseudo - Classe - 3.x.y - Release »)
+    /// quand Windows refuse de donner le nom de l'exécutable.
     fn is_game(w: &GameWindow) -> bool {
         let e = w.exe.to_lowercase();
-        e.starts_with("dofus") || e.contains("dofus")
+        if e.contains("dofus") && !e.contains("launcher") {
+            return true;
+        }
+        let parts: Vec<&str> = w.title.split(" - ").collect();
+        let has_version = parts.iter().any(|p| {
+            let p = p.trim();
+            p.contains('.') && p.chars().all(|c| c.is_ascii_digit() || c == '.')
+        });
+        let t = w.title.to_lowercase();
+        (parts.len() >= 3 && has_version) || (t.starts_with("dofus") && !t.contains("launcher"))
     }
 
     pub fn list() -> Vec<GameWindow> {
@@ -97,8 +116,17 @@ mod imp {
             .find(|(_, w)| w.title.to_lowercase().split(" - ").next().map(|s| s.trim()) == Some(needle.as_str()))
             .or_else(|| wins.iter().find(|(_, w)| w.title.to_lowercase().contains(&needle)));
         let Some((h, _)) = pick else { return false };
+        bring(*h)
+    }
+
+    pub fn focus_id(id: i64) -> bool {
+        let wins = all();
+        let Some((h, _)) = wins.iter().find(|(_, w)| w.id == id) else { return false };
+        bring(*h)
+    }
+
+    fn bring(h: HWND) -> bool {
         unsafe {
-            let h = *h;
             if IsIconic(h) != 0 {
                 ShowWindow(h, SW_RESTORE);
             }
@@ -128,6 +156,9 @@ mod imp {
     pub fn focus(_name: &str) -> bool {
         false
     }
+    pub fn focus_id(_id: i64) -> bool {
+        false
+    }
 }
 
 pub fn list_game_windows() -> Vec<GameWindow> {
@@ -135,4 +166,7 @@ pub fn list_game_windows() -> Vec<GameWindow> {
 }
 pub fn focus_game_window(name: &str) -> bool {
     imp::focus(name)
+}
+pub fn focus_game_window_id(id: i64) -> bool {
+    imp::focus_id(id)
 }
