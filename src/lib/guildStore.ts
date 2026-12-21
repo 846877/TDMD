@@ -61,6 +61,14 @@ export const guildStore = {
     });
     // Chaque changement de progression (ou de personnage) est envoyé au classement quelques secondes après.
     progressStore.subscribe(() => guildStore.syncSoon());
+    // En attente de validation : on revérifie régulièrement. Dès que l'admin valide, le perso part au classement
+    // sans avoir à relancer l'appli.
+    const recheck = () => {
+      const r = state.me?.role;
+      if (state.session && (!state.me || r === "pending")) void loadMe(state.session);
+    };
+    setInterval(recheck, 20000);
+    window.addEventListener("focus", recheck);
   },
 
   refresh: () => loadMe(state.session),
