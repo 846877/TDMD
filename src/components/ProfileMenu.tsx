@@ -6,7 +6,7 @@ import { BreedPicker } from "./BreedPicker";
 import { IconCheck, IconX } from "./Icons";
 
 /** Menu des personnages : renommer, en ajouter, changer de personnage. */
-export function ProfileMenu() {
+export function ProfileMenu({ onMulti }: { onMulti?: () => void }) {
   const profile = useSyncExternalStore(progressStore.subscribe, () => progressStore.profile());
   const [open, setOpen] = useState(false);
   const [name, setName] = useState(profile.name);
@@ -66,6 +66,7 @@ export function ProfileMenu() {
             <button type="submit" className="mini-icon" aria-label="Ajouter le personnage">+</button>
           </form>
           <small className="muted">Chaque personnage a sa propre progression.</small>
+          {onMulti && <button className="ghost own-it" onClick={() => { setOpen(false); onMulti(); }}>⚙ Multi-compte : équipe, raccourcis, comparaison</button>}
         </div>
       )}
     </div>

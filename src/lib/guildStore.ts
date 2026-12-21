@@ -85,6 +85,8 @@ export const guildStore = {
     set({ syncing: true });
     try {
       await pushCharacter(state.session.user.id, progressStore.profile(), data);
+      // Mode équipe : les autres persos de l'équipe avancent aussi, on les envoie avec.
+      for (const p of progressStore.teamMembers().slice(1)) await pushCharacter(state.session.user.id, p, data);
       const at = new Date().toISOString();
       localStorage.setItem(SYNC_KEY, at);
       set({ syncing: false, lastSync: at, error: null });

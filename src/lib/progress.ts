@@ -25,7 +25,7 @@ export type ActiveGuide = {
   /** Dernière position connue, pour reprendre le parcours au bon endroit. */
   lastPos?: Position;
   /** Pour le bouton "Précédent" : ce qu'il faut annuler, du plus récent au plus ancien. */
-  undo: { key: string; prev: { step: number; done: boolean }; pos?: Position }[][];
+  undo: { key: string; prev: { step: number; done: boolean }; pos?: Position; /** Perso concerné (mode équipe). */ pid?: string }[][];
 };
 
 export type Profile = {
@@ -36,7 +36,14 @@ export type Profile = {
   active: ActiveGuide[];
 };
 
-type Store = { current: string; profiles: Record<string, Profile> };
+type Store = {
+  current: string;
+  profiles: Record<string, Profile>;
+  /** Mode équipe (multi-compte) : persos joués ensemble, qui avancent en même temps dans les guides. */
+  team?: string[];
+  teamOn?: boolean;
+};
+export type Change = { key: string; step: number; done: boolean };
 
 const NOT_STARTED = Object.freeze({ step: 0, done: false });
 const KEY = "guide-dofus:store:v1";
@@ -58,6 +65,26 @@ function load(): Store {
 
 let store = load();
 const listeners = new Set<() => void>();
+
+function commit(next: Store) {
+  store = next;
+  try {
+    localStorage.setItem(KEY, JSON.stringify(store));
+  } catch {
+    /* stockage indisponible */
+  }
+  listeners.forEach((l) => l());
+}
+
+export function readerOf(p: Profile): ProgressReader {
+  const prog = p.progress;
+  return {
+    questDone: (id) => prog[`quest:${id}`]?.step ?? 0,
+    isQuestFinished: (id) => prog[`quest:${id}`]?.done ?? false,
+    isExtraDone: (key) => prog[key]?.done ?? false,
+    breed: () => prog["breed"]?.step || undefined,
+  };
+}
 
 function update(fn: (p: Profile) => Profile) {
   const p = store.profiles[store.current];
@@ -95,13 +122,47 @@ export const progressStore = {
 
   /** Lecteur utilisé par le calcul des parcours. */
   reader(): ProgressReader {
-    const prog = this.profile().progress;
-    return {
-      questDone: (id) => prog[`quest:${id}`]?.step ?? 0,
-      isQuestFinished: (id) => prog[`quest:${id}`]?.done ?? false,
-      isExtraDone: (key) => prog[key]?.done ?? false,
-      breed: () => prog["breed"]?.step || undefined,
+    return readerOf(this.profile());
+  },
+
+  // ---- Mode équipe (multi-compte) ----
+  team(): { ids: string[]; on: boolean } {
+    return { ids: (store.team ?? []).filter((id) => store.profiles[id]), on: !!store.teamOn };
+  },
+  setTeam(ids: string[]) {
+    commit({ ...store, team: ids.filter((id) => store.profiles[id]) });
+  },
+  setTeamOn(on: boolean) {
+    commit({ ...store, teamOn: on });
+  },
+  /** Persos de l'équipe si le mode équipe est actif pour le perso affiché (sinon vide). */
+  teamMembers(): Profile[] {
+    const { ids, on } = this.team();
+    if (!on || ids.length < 2 || !ids.includes(store.current)) return [];
+    return [store.profiles[store.current], ...ids.filter((id) => id !== store.current).map((id) => store.profiles[id])];
+  },
+  /**
+   * Valide une étape pour toute l'équipe : chaque perso reçoit ses propres changements.
+   * L'annulation (bouton Précédent) est gardée dans le guide du perso affiché et remet tout le monde en place.
+   */
+  advanceTeam(guideId: string, perProfile: { pid: string; changes: Change[] }[], pos?: Position) {
+    const cur = store.profiles[store.current];
+    const g = cur.active.find((a) => a.id === guideId);
+    const undo = perProfile.flatMap(({ pid, changes }) =>
+      changes.map((c) => ({ key: c.key, prev: store.profiles[pid]?.progress[c.key] ?? NOT_STARTED, pos: g?.lastPos, pid })));
+    const profiles = { ...store.profiles };
+    for (const { pid, changes } of perProfile) {
+      let p = profiles[pid];
+      if (!p) continue;
+      for (const c of changes) p = withValue(p, c.key, c.step, c.done);
+      profiles[pid] = p;
+    }
+    const me = profiles[store.current];
+    profiles[store.current] = {
+      ...me,
+      active: me.active.map((a) => (a.id === guideId ? { ...a, lastPos: pos ?? a.lastPos, undo: [undo, ...a.undo].slice(0, 100) } : a)),
     };
+    commit({ ...store, profiles });
   },
   /** Classe du personnage (id DofusDB) : sert à choisir sa quête de classe. */
   breed(): number | undefined {
@@ -154,17 +215,21 @@ export const progressStore = {
   },
   /** Annule la dernière étape validée dans ce guide. */
   undo(guideId: string) {
-    update((p) => {
-      const g = p.active.find((a) => a.id === guideId);
-      const last = g?.undo[0];
-      if (!g || !last) return p;
-      let next = p;
-      for (const u of last) next = withValue(next, u.key, u.prev.step, u.prev.done);
-      return {
-        ...next,
-        active: next.active.map((a) => (a.id === guideId ? { ...a, lastPos: last[0]?.pos, undo: a.undo.slice(1) } : a)),
-      };
-    });
+    const cur = store.profiles[store.current];
+    const g = cur.active.find((a) => a.id === guideId);
+    const last = g?.undo[0];
+    if (!g || !last) return;
+    const profiles = { ...store.profiles };
+    for (const u of last) {
+      const pid = u.pid ?? store.current;
+      if (profiles[pid]) profiles[pid] = withValue(profiles[pid], u.key, u.prev.step, u.prev.done);
+    }
+    const me = profiles[store.current];
+    profiles[store.current] = {
+      ...me,
+      active: me.active.map((a) => (a.id === guideId ? { ...a, lastPos: last[0]?.pos, undo: a.undo.slice(1) } : a)),
+    };
+    commit({ ...store, profiles });
   },
 
   // ---- Personnages ----
@@ -177,7 +242,7 @@ export const progressStore = {
   },
   addProfile(name: string) {
     const p: Profile = { id: crypto.randomUUID(), name: name.trim().slice(0, 40) || "Nouveau personnage", progress: {}, history: [], active: [] };
-    store = { current: p.id, profiles: { ...store.profiles, [p.id]: p } };
+    store = { ...store, current: p.id, profiles: { ...store.profiles, [p.id]: p } };
     update((x) => x);
   },
   switchProfile(id: string) {
@@ -189,7 +254,7 @@ export const progressStore = {
     const rest = Object.values(store.profiles).filter((p) => p.id !== id);
     if (rest.length === 0) return;
     const profiles = Object.fromEntries(rest.map((p) => [p.id, p]));
-    store = { current: store.current === id ? rest[0].id : store.current, profiles };
+    store = { ...store, current: store.current === id ? rest[0].id : store.current, profiles, team: (store.team ?? []).filter((t) => t !== id) };
     update((x) => x);
   },
 
@@ -197,6 +262,16 @@ export const progressStore = {
     return this.profile().active.some((a) => a.id === id);
   },
   addActive(id: string, target: RouteTarget) {
+    // Mode équipe : le guide est suivi par tous les persos de l'équipe.
+    const team = this.teamMembers();
+    if (team.length) {
+      const profiles = { ...store.profiles };
+      for (const m of team) {
+        if (m.active.some((a) => a.id === id)) continue;
+        profiles[m.id] = { ...m, active: [{ id, target, addedAt: new Date().toISOString(), undo: [] }, ...m.active] };
+      }
+      return commit({ ...store, profiles });
+    }
     if (this.isActive(id)) return;
     update((p) => ({ ...p, active: [{ id, target, addedAt: new Date().toISOString(), undo: [] }, ...p.active] }));
   },

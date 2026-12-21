@@ -18,6 +18,9 @@ import { OverviewView } from "./views/OverviewView";
 import { QuestsTab } from "./views/QuestsTab";
 import { QuestDetail } from "./views/QuestDetail";
 import { OcreView } from "./views/OcreView";
+import { MultiView } from "./views/MultiView";
+import { MiniProfileBtn, ProfileStrip } from "./components/MultiBits";
+import { applyHotkeys } from "./lib/multi";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import "@fontsource-variable/jetbrains-mono";
 import "@fontsource-variable/nunito";
@@ -45,6 +48,8 @@ type Ui = {
   ovBack?: RouteTarget[];
   /** Suivi des âmes du Dofus Ocre ouvert (onglet Dofus). */
   ocre?: boolean;
+  /** Écran multi-compte (équipe, raccourcis, comparaison). */
+  multi?: boolean;
   /** Fiches de quêtes ouvertes (la dernière est affichée). */
   quests?: number[];
   /** Mode mini : petite fenêtre dans un coin de l'écran. */
@@ -78,6 +83,7 @@ export default function App() {
   const profile = useSyncExternalStore(progressStore.subscribe, () => progressStore.profile());
 
   useEffect(() => {
+    void applyHotkeys();
     loadData().then((d) => {
       setData(d);
       guildStore.start(d);
@@ -161,6 +167,8 @@ export default function App() {
           setUi({ ...ui, overview: t, ovBack: [...(ui.ovBack ?? []), ui.overview!] });
         }} />
     );
+  } else if (ui.multi) {
+    content = <MultiView data={data} onBack={() => setUi({ ...ui, multi: false })} overview={(t) => setUi({ ...ui, overview: t, ovBack: [] })} />;
   } else if (ui.tab === "current") {
     content = guideExists ? (
       <GuideView
@@ -197,9 +205,10 @@ export default function App() {
   }
 
   const goTab = (id: Tab) =>
-    setUi({ ...ui, tab: id, guide: id === "current" && ui.tab === "current" ? null : ui.guide, overview: null, ovBack: [], ocre: false, quests: [] });
+    setUi({ ...ui, tab: id, guide: id === "current" && ui.tab === "current" ? null : ui.guide, overview: null, ovBack: [], ocre: false, multi: false, quests: [] });
+  const openMulti = () => setUi({ ...ui, multi: true, overview: null, ovBack: [], quests: [] });
   const onTab = ui.tab;
-  const tabOn = (id: Tab) => onTab === id && !ui.overview && !questStack.length;
+  const tabOn = (id: Tab) => onTab === id && !ui.overview && !ui.multi && !questStack.length;
 
   if (ui.mini) {
     // Mode mini : tout le menu en petit. « En cours » garde l'affichage guide compact.
@@ -207,7 +216,7 @@ export default function App() {
       <nav className="mini-tabs" role="tablist">
         {TABS.map((t) => (
           <button key={t.id} role="tab" aria-selected={tabOn(t.id)} className={tabOn(t.id) ? "on" : ""} title={t.label}
-            onClick={() => (t.id === "current" ? setUi({ ...ui, tab: "current", overview: null, ovBack: [], ocre: false, quests: [] }) : goTab(t.id))}>
+            onClick={() => (t.id === "current" ? setUi({ ...ui, tab: "current", overview: null, ovBack: [], ocre: false, multi: false, quests: [] }) : goTab(t.id))}>
             {t.icon}
             {t.id === "current" && activeCount > 0 && <span className="count">{activeCount}</span>}
           </button>
@@ -222,8 +231,9 @@ export default function App() {
       <div className="mini mini-full">
         <div className="mini-head">
           <div className="mini-target" data-tauri-drag-region title="Glisser pour déplacer">
-            <span>&gt;_ TDMD · {TABS.find((t) => t.id === ui.tab)?.label}</span>
+            <span>&gt;_ TDMD · {ui.multi ? "Multi-compte" : TABS.find((t) => t.id === ui.tab)?.label}</span>
           </div>
+          <MiniProfileBtn />
           <button className="mini-icon" onClick={toggleMini} title="Agrandir" aria-label="Agrandir"><IconExpand size={14} /></button>
         </div>
         {tabs}
@@ -242,7 +252,7 @@ export default function App() {
           <span>TDMD<span className="cursor">_</span></span>
         </div>
         <div className="top-right">
-          <ProfileMenu />
+          <ProfileMenu onMulti={openMulti} />
           <button className="mini-icon" onClick={toggleMini} title="Mode mini (coin d'écran)" aria-label="Mode mini"><IconMinimize size={14} /></button>
         </div>
       </header>
@@ -263,6 +273,7 @@ export default function App() {
           </button>
         ))}
       </nav>
+      <ProfileStrip onSettings={openMulti} />
 
       <main className="content" ref={contentRef}>
         <ErrorBoundary onReset={() => setUi({ tab: "current", guide: null, overview: null, quests: [] })}>{content}</ErrorBoundary>

@@ -561,3 +561,46 @@ button.small:disabled { opacity: .5; }
 .mini-tabs .count { position: absolute; top: -3px; right: 2px; min-width: 12px; height: 12px; padding: 0 3px; border-radius: 99px; font-size: 8.5px; line-height: 12px; font-family: var(--mono); color: #04140a; background: var(--cyan); }
 .mini-full { gap: 5px; }
 .mini-content { flex: 1; min-height: 0; padding: 4px 2px 8px; zoom: 0.82; }
+
+/* Multi-compte */
+.pf-strip { display: flex; gap: 4px; overflow-x: auto; padding: 4px 12px 0; scrollbar-width: none; }
+.pf-chip { flex: none; display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 99px; border: 1px solid var(--line); background: var(--card); color: var(--muted); font-size: 11.5px; font-family: var(--mono); }
+.pf-chip small { font-size: 9.5px; color: var(--muted); opacity: .8; }
+.pf-chip:hover { color: var(--gold); border-color: #39ff8866; }
+.pf-chip.on { color: #04140a; background: var(--gold); border-color: var(--gold); box-shadow: 0 0 8px #39ff8866; }
+.pf-chip.on small { color: #04140a; }
+.pf-chip.in-team:not(.on) { border-color: #2de2e688; color: var(--cyan); }
+.pf-chip.gear { padding: 3px 8px; }
+.pf-mini { max-width: 70px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--cyan); }
+.team-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 4px 0; font-size: 11px; }
+.team-chips.compact { margin: 0; font-size: 10px; }
+.team-label { font-family: var(--mono); font-size: 10px; letter-spacing: 1px; text-transform: uppercase; color: var(--cyan); margin-right: 2px; }
+.team-chip { display: inline-flex; align-items: center; gap: 3px; padding: 1px 7px; border-radius: 99px; border: 1px solid var(--line); font-family: var(--mono); }
+.team-chip i { width: 7px; height: 7px; border-radius: 50%; background: var(--gold2, #f5c542); box-shadow: 0 0 5px #f5c54288; }
+.team-chip.todo { color: var(--ink); border-color: #f5c54266; }
+.team-chip.ok { color: var(--gold); border-color: #39ff8866; }
+.team-chip.skip { color: var(--muted); opacity: .6; }
+.team-chip.skip i { background: var(--muted); box-shadow: none; }
+.hk-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); font-size: 12px; }
+.hk-row strong { flex: 1 1 90px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.hk-row small { flex: 1; color: var(--muted); }
+.hk { display: inline-flex; align-items: center; gap: 2px; }
+.hk-btn { min-width: 86px; padding: 4px 8px; border-radius: 5px; border: 1px solid var(--line); background: var(--bg2); color: var(--gold); font-family: var(--mono); font-size: 11.5px; }
+.hk-btn.rec { color: #04140a; background: var(--cyan); border-color: var(--cyan); animation: blink 1s steps(2) infinite; }
+.hk-x { padding: 0 6px; border: 0; background: none; color: var(--muted); font-size: 15px; }
+.hk-win { width: 110px; padding: 4px 6px; font-size: 11.5px; }
+.hk-test { padding: 4px 8px; font-size: 11px; }
+.hint.warn { color: #ff6b8b; }
+.cmp { display: flex; flex-direction: column; gap: 2px; }
+.cmp-row { display: grid; grid-template-columns: minmax(0, 1fr) repeat(var(--n), 52px); align-items: center; gap: 4px; width: 100%; padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: inherit; text-align: left; font-size: 12px; }
+.cmp-row.on { border-color: #2de2e688; }
+.cmp-head { background: none; border: 0; padding: 0 8px; font-family: var(--mono); font-size: 10px; color: var(--cyan); }
+.cmp-head span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; }
+.cmp-name { display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cmp-name small { color: var(--muted); }
+.cmp-cell { display: grid; place-items: center; font-family: var(--mono); font-size: 11px; color: var(--muted); }
+.cmp-cell.part { color: var(--gold2, #f5c542); }
+.cmp-cell.full { color: var(--gold); }
+.cmp-detail { display: flex; flex-direction: column; gap: 2px; padding: 6px 0 8px 12px; border-left: 1px dashed var(--line); margin-left: 8px; }
+.cmp-row.q { background: none; font-size: 11.5px; }
+.own-confirm input { flex: 1; min-width: 120px; padding: 5px 8px; }
