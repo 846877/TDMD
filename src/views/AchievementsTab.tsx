@@ -1,8 +1,18 @@
 import { useMemo, useState, useSyncExternalStore } from "react";
 import { IconBack, IconCheck, IconNext, IconSearch, IconTrophy } from "../components/Icons";
-import { normalize, type AllData } from "../lib/guides";
-import { progressStore } from "../lib/progress";
-import { targetProgress, type RouteTarget } from "../lib/route";
+import { normalize, questTotal, type AllData } from "../lib/guides";
+import { progressStore, type Change } from "../lib/progress";
+import { collect, targetProgress, type RouteTarget } from "../lib/route";
+
+/** Tout ce qu'il faut cocher pour marquer un succès comme fait (quêtes, objectifs, succès lui-même). */
+function doneChanges(data: AllData, a: Achievement, done: boolean): Change[] {
+  const c = collect({ kind: "achievement", id: a.id, title: a.name }, data, progressStore.reader());
+  const out: Change[] = [{ key: `achdone:${a.id}`, step: done ? 1 : 0, done }];
+  for (const e of c.extras) if (done || e.key.startsWith(`ach:${a.id}:`)) out.push({ key: e.key, step: done ? 1 : 0, done });
+  // Décocher ne retire que les quêtes demandées directement par ce succès (pas leurs prérequis).
+  for (const q of done ? c.quests : c.direct) out.push({ key: `quest:${q}`, step: done ? questTotal(data, q) : 0, done });
+  return out;
+}
 import type { Achievement } from "../lib/types";
 
 /**
@@ -40,6 +50,8 @@ export function AchievementsTab({ data, overview }: { data: AllData; overview: (
   const [search, setSearch] = useState(memo.search);
   const [path, setPath] = useState<number[]>(memo.path); // catégories ouvertes, de la racine à la plus précise
   const [openGroup, setOpenGroup] = useState<string | null>(memo.openGroup);
+  const [confirmAll, setConfirmAll] = useState<Achievement[] | null>(null);
+  const [lastBulk, setLastBulk] = useState<{ n: number; prev: Change[] } | null>(null);
   memo.search = search;
   memo.path = path;
   memo.openGroup = openGroup;
@@ -97,9 +109,31 @@ export function AchievementsTab({ data, overview }: { data: AllData; overview: (
       ? (byCat.get(current) ?? [])
       : [];
 
+  const markMany = (list: Achievement[], done: boolean) => {
+    const changes = list.flatMap((a) => doneChanges(data, a, done));
+    // Une même clé peut revenir (quête commune à deux succès) : on garde la dernière valeur.
+    const uniq = [...new Map(changes.map((c) => [c.key, c])).values()];
+    setLastBulk({ n: list.length, prev: progressStore.setMany(uniq) });
+    setConfirmAll(null);
+  };
+  const BulkBar = ({ items, label = "Tout cocher" }: { items: Achievement[]; label?: string }) => {
+    const todo = items.filter((a) => (progress.get(a.id) ?? 0) < 100);
+    if (!todo.length) return null;
+    return (
+      <button className="ghost own-it small" onClick={() => setConfirmAll(todo)}>
+        <IconCheck size={12} /> {label} ({todo.length})
+      </button>
+    );
+  };
+
   const Row = ({ a }: { a: Achievement }) => {
     const pct = progress.get(a.id) ?? 0;
     return (
+      <div className="ach-row">
+      <label className="check-hit" title={pct === 100 ? "Décocher" : "Marquer comme fait"}>
+        <input type="checkbox" checked={pct === 100} onChange={() => markMany([a], pct < 100)} />
+        <span className="box"><IconCheck size={12} /></span>
+      </label>
       <button className={`item ${pct === 100 ? "is-done" : ""}`} onClick={() => overview({ kind: "achievement", id: a.id, title: a.name })}>
         <span className="lvl-pill trophy">{pct === 100 ? <IconCheck size={14} /> : <IconTrophy size={14} />}</span>
         <span className="item-body">
@@ -109,6 +143,7 @@ export function AchievementsTab({ data, overview }: { data: AllData; overview: (
         </span>
         <span className="pts">{a.points}<small>pts</small></span>
       </button>
+      </div>
     );
   };
 
@@ -135,7 +170,21 @@ export function AchievementsTab({ data, overview }: { data: AllData; overview: (
         </div>
       )}
       {!s && !cur && <small className="muted">{totalDone} succès terminés sur {data.achievementList.length}</small>}
+      {confirmAll && (
+        <div className="own-confirm">
+          <span>Marquer {confirmAll.length} succès comme faits (avec leurs quêtes et objectifs) ?</span>
+          <button className="primary" onClick={() => markMany(confirmAll, true)}>Oui, tout cocher</button>
+          <button className="ghost" onClick={() => setConfirmAll(null)}>Non</button>
+        </div>
+      )}
+      {lastBulk && !confirmAll && (
+        <div className="own-confirm done">
+          <span><IconCheck size={13} /> {lastBulk.n} succès mis à jour.</span>
+          <button className="ghost" onClick={() => { progressStore.setMany(lastBulk.prev); setLastBulk(null); }}>Annuler</button>
+        </div>
+      )}
 
+      {!s && cur && subCats.length > 0 && <BulkBar items={allIn(current)} label="Tout cocher la catégorie entière" />}
       {!s && subCats.length > 0 && (
         <div className="cat-list">
           {subCats.map((c) => {
@@ -153,11 +202,12 @@ export function AchievementsTab({ data, overview }: { data: AllData; overview: (
         </div>
       )}
 
-      {s && list.length > 0 && <div className="list">{list.map((a) => <Row key={a.id} a={a} />)}</div>}
+      {s && list.length > 0 && <div className="list"><BulkBar items={list} />{list.map((a) => <Row key={a.id} a={a} />)}</div>}
 
       {!s && list.length > 0 && (
         <>
           {subCats.length > 0 && <h3 className="section">Succès de cette catégorie</h3>}
+          <BulkBar items={list} />
           <div className="cat-list">
             {groupAchievements(list).map((g) =>
               g.items.length === 1 ? (
@@ -170,7 +220,7 @@ export function AchievementsTab({ data, overview }: { data: AllData; overview: (
                     <span className="mini-bar"><span style={{ width: `${Math.round((g.items.filter((a) => progress.get(a.id) === 100).length / g.items.length) * 100)}%` }} /></span>
                     <span className={openGroup === g.key ? "open" : ""}><IconNext size={14} /></span>
                   </button>
-                  {openGroup === g.key && <div className="list">{g.items.map((a) => <Row key={a.id} a={a} />)}</div>}
+                  {openGroup === g.key && <div className="list"><BulkBar items={g.items} />{g.items.map((a) => <Row key={a.id} a={a} />)}</div>}
                 </div>
               ),
             )}

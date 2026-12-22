@@ -625,3 +625,7 @@ html.is-wheel body::before, html.is-wheel body::after { display: none !important
 .wheel-item:hover { border-color: var(--gold); box-shadow: 0 0 12px #39ff8866; transform: translate(-50%, -50%) scale(1.08); }
 .wheel-item.on { border-color: var(--cyan); }
 .wheel-item.on b { background: var(--cyan); color: #04140a; }
+.ach-row { display: flex; align-items: center; gap: 8px; }
+.ach-row > .check-hit { margin: 0; padding: 6px 2px 6px 4px; }
+.ach-row > .check-hit input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.ach-row > .item { flex: 1; min-width: 0; }
