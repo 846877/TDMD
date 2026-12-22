@@ -1,3 +1,4 @@
+mod hotkeys;
 mod winfocus;
 
 /// Multi-compte : fenêtres Dofus ouvertes (titre + exécutable).
@@ -25,7 +26,15 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
-        .invoke_handler(tauri::generate_handler![list_game_windows, focus_game_window, focus_game_window_id])
+        .manage(hotkeys::State::default())
+        .invoke_handler(tauri::generate_handler![
+            list_game_windows,
+            focus_game_window,
+            focus_game_window_id,
+            hotkeys::set_hotkeys,
+            hotkeys::pause_hotkeys,
+            hotkeys::set_current_perso
+        ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

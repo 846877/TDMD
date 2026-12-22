@@ -49,8 +49,11 @@ export const multiStore = {
 };
 
 /** Nom cherché dans le titre de la fenêtre du jeu pour ce perso. */
-export const windowNameOf = (pid: string) =>
-  settings.windowName[pid]?.trim() || progressStore.profiles().find((p) => p.id === pid)?.name || "";
+export const windowNameOf = (pid: string) => {
+  const w = settings.windowName[pid]?.trim();
+  if (w?.startsWith("__aucune__")) return ""; // fenêtre dissociée à la main
+  return w || progressStore.profiles().find((p) => p.id === pid)?.name || "";
+};
 
 export type GameWin = { title: string; exe: string; pseudo: string; id: number };
 
@@ -112,32 +115,50 @@ export async function listGameWindows(): Promise<GameWin[]> {
 /** Erreurs d'enregistrement (raccourci déjà pris par une autre appli…). */
 export let hotkeyErrors: string[] = [];
 
-/** (Ré)enregistre les raccourcis globaux : ils marchent même quand le jeu a la main. */
+/** (Ré)enregistre les raccourcis globaux : ils marchent même quand le jeu a la main.
+ *  C'est l'appli (Rust) qui les reçoit et met la fenêtre Dofus devant tout de suite ; TDMD suit ensuite. */
 export async function applyHotkeys() {
   if (!isTauri()) return;
   try {
-    const gs = await import("@tauri-apps/plugin-global-shortcut");
-    await gs.unregisterAll();
-    const errors: string[] = [];
-    const reg = async (combo: string | undefined, run: () => void) => {
-      if (!combo) return;
-      try {
-        await gs.register(combo, (e) => {
-          if (e.state === "Pressed") run();
-        });
-      } catch {
-        errors.push(prettyCombo(combo));
-      }
-    };
-    const ids = new Set(progressStore.profiles().map((p) => p.id));
-    for (const [pid, combo] of Object.entries(settings.hotkeys)) if (ids.has(pid)) await reg(combo, () => void switchTo(pid));
-    await reg(settings.next, () => cycleProfile(1));
-    await reg(settings.prev, () => cycleProfile(-1));
-    hotkeyErrors = errors;
-  } catch {
-    hotkeyErrors = [];
+    const { invoke } = await import("@tauri-apps/api/core");
+    await ensureListener();
+    const persos = progressStore.profiles().map((p) => ({ pid: p.id, window: windowNameOf(p.id), combo: settings.hotkeys[p.id] ?? "" }));
+    const failed = await invoke<string[]>("set_hotkeys", {
+      config: { persos, next: settings.next ?? "", prev: settings.prev ?? "", focus: settings.focusGame },
+      current: progressStore.profile().id,
+    });
+    hotkeyErrors = failed.map(prettyCombo);
+  } catch (e) {
+    hotkeyErrors = [`erreur : ${String(e)}`];
   }
   listeners.forEach((l) => l());
+}
+
+let listening = false;
+async function ensureListener() {
+  if (listening) return;
+  listening = true;
+  const { listen } = await import("@tauri-apps/api/event");
+  await listen<{ pid: string; ok: boolean; focused: boolean }>("tdmd-hotkey", (e) => {
+    const { pid, ok, focused } = e.payload;
+    progressStore.switchProfile(pid);
+    const name = progressStore.profiles().find((p) => p.id === pid)?.name ?? "";
+    notify(!focused ? `Perso affiché : ${name}` : ok ? `${name} : fenêtre Dofus au premier plan` : `${name} : fenêtre « ${windowNameOf(pid)} » introuvable`, ok);
+  });
+  // Le perso affiché change aussi au clic : l'appli doit le savoir pour « suivant / précédent ».
+  let last = progressStore.profile().id;
+  let count = progressStore.profiles().length;
+  progressStore.subscribe(() => {
+    const n = progressStore.profiles().length;
+    if (n !== count) {
+      count = n;
+      void applyHotkeys();
+    }
+    const cur = progressStore.profile().id;
+    if (cur === last) return;
+    last = cur;
+    void import("@tauri-apps/api/core").then(({ invoke }) => invoke("set_current_perso", { pid: cur })).catch(() => {});
+  });
 }
 
 /** Touche pressée → raccourci au format du plugin (« Alt+Digit1 »). Renvoie null pour une touche seule non autorisée. */
@@ -145,8 +166,7 @@ export function comboFromEvent(e: KeyboardEvent | React.KeyboardEvent): string |
   const code = e.code;
   if (!code || /^(Shift|Control|Alt|Meta|OS)(Left|Right)?$/.test(code)) return null;
   const mods = [e.ctrlKey && "Control", e.altKey && "Alt", e.shiftKey && "Shift", e.metaKey && "Super"].filter(Boolean) as string[];
-  // Une lettre ou un chiffre seul gênerait la frappe dans le jeu : on exige un modificateur, sauf pour F1…F24 et le pavé numérique.
-  if (!mods.length && !/^(F\d{1,2}|Numpad\w+)$/.test(code)) return null;
+  // N'importe quelle touche, seule ou avec Ctrl / Alt / Maj.
   return [...mods, code].join("+");
 }
 
@@ -162,8 +182,8 @@ export function prettyCombo(c?: string) {
 export async function pauseHotkeys() {
   if (!isTauri()) return;
   try {
-    const gs = await import("@tauri-apps/plugin-global-shortcut");
-    await gs.unregisterAll();
+    const { invoke } = await import("@tauri-apps/api/core");
+    await invoke("pause_hotkeys");
   } catch {
     /* rien à couper */
   }

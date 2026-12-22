@@ -22,7 +22,6 @@ function HotkeyInput({ value, onChange }: { value?: string; onChange: (v: string
           if (!rec) return;
           e.preventDefault();
           if (e.key === "Escape") return setRec(false);
-          if ((e.key === "Backspace" || e.key === "Delete") && !e.ctrlKey && !e.altKey) { onChange(undefined); return setRec(false); }
           const c = comboFromEvent(e);
           if (c) { onChange(c); setRec(false); }
         }}
@@ -139,8 +138,9 @@ export function MultiView({ data, onBack, overview }: { data: AllData; onBack: (
       <h3 className="section">Raccourcis clavier <span>{isTauri() ? "partout, même en jeu" : "dans l'appli installée"}</span></h3>
       <p className="hint">
         Un raccourci par perso : TDMD passe sur ce perso et, si tu le veux, met sa fenêtre Dofus au premier plan (comme un clic
-        sur la barre des tâches, rien n'est envoyé au jeu). Clique sur le bouton puis appuie sur ta combinaison, par exemple
-        Alt + 1 ou F1. Retour arrière pour effacer. Attention : la touche choisie ne sera plus reçue par le jeu.
+        sur la barre des tâches, rien n'est envoyé au jeu). Clique sur le bouton puis appuie sur la touche de ton choix, seule
+        ou avec Ctrl / Alt / Maj (Échap pour annuler, × pour effacer). Attention : la touche choisie ne sera plus reçue par le
+        jeu, évite donc une touche dont tu te sers en combat.
       </p>
       <label className="hide-done"><input type="checkbox" checked={multi.focusGame} onChange={(e) => multiStore.set({ focusGame: e.target.checked })} /> Mettre aussi la fenêtre Dofus du perso au premier plan</label>
       <div className="list">
