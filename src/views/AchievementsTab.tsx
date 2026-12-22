@@ -33,10 +33,16 @@ function groupAchievements(list: Achievement[]) {
 }
 
 /** Succès rangés comme dans le jeu : catégorie, puis sous-catégorie, puis succès. */
+// Position dans l'arborescence gardée quand on ouvre un succès puis qu'on revient.
+const memo = { search: "", path: [] as number[], openGroup: null as string | null };
+
 export function AchievementsTab({ data, overview }: { data: AllData; overview: (t: RouteTarget) => void }) {
-  const [search, setSearch] = useState("");
-  const [path, setPath] = useState<number[]>([]); // catégories ouvertes, de la racine à la plus précise
-  const [openGroup, setOpenGroup] = useState<string | null>(null);
+  const [search, setSearch] = useState(memo.search);
+  const [path, setPath] = useState<number[]>(memo.path); // catégories ouvertes, de la racine à la plus précise
+  const [openGroup, setOpenGroup] = useState<string | null>(memo.openGroup);
+  memo.search = search;
+  memo.path = path;
+  memo.openGroup = openGroup;
   const profile = useSyncExternalStore(progressStore.subscribe, () => progressStore.profile());
 
   // Avancement de chaque succès (100 % = terminé).

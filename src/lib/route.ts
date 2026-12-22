@@ -208,11 +208,16 @@ export function collect(target: RouteTarget, data: GameData, progress?: Progress
     seenAch.add(id);
     const a = data.achievements.get(id);
     if (!a) return;
+    let n = 0;
     a.objectives.forEach((o, i) => {
       if (o.quest) addQuest(o.quest, true, true);
       else if (o.achievement) addAch(o.achievement);
       else if (o.name) extras.push({ key: `ach:${id}:${i}`, text: o.name === a.name ? o.name : `${a.name} : ${o.name}` });
+      else return;
+      n++;
     });
+    // Succès sans objectif détaillé : une seule case « succès fait ».
+    if (n === 0) extras.push({ key: `achdone:${id}`, text: a.name });
   };
 
   const guide = data.guides?.get(targetKey(target));

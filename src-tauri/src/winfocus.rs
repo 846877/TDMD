@@ -104,6 +104,28 @@ mod imp {
         all().into_iter().map(|(_, w)| w).filter(is_game).collect()
     }
 
+    /// Fenêtre au premier plan, si c'est une fenêtre du jeu (identifiant + description).
+    pub fn foreground() -> Option<(i64, GameWindow)> {
+        unsafe {
+            let h = GetForegroundWindow();
+            if h.is_null() {
+                return None;
+            }
+            let title = title_of(h);
+            if title.is_empty() {
+                return None;
+            }
+            let pseudo = title.split(" - ").next().unwrap_or("").trim().to_string();
+            let w = GameWindow { title, exe: exe_of(h), pseudo, id: h as i64 };
+            if is_game(&w) { Some((h as i64, w)) } else { None }
+        }
+    }
+
+    /// Identifiant de la fenêtre au premier plan (pour repérer un changement sans tout relire).
+    pub fn foreground_id() -> i64 {
+        unsafe { GetForegroundWindow() as i64 }
+    }
+
     pub fn focus(name: &str) -> bool {
         let needle = name.trim().to_lowercase();
         if needle.is_empty() {
@@ -159,6 +181,12 @@ mod imp {
     pub fn focus_id(_id: i64) -> bool {
         false
     }
+    pub fn foreground() -> Option<(i64, GameWindow)> {
+        None
+    }
+    pub fn foreground_id() -> i64 {
+        0
+    }
 }
 
 pub fn list_game_windows() -> Vec<GameWindow> {
@@ -169,4 +197,10 @@ pub fn focus_game_window(name: &str) -> bool {
 }
 pub fn focus_game_window_id(id: i64) -> bool {
     imp::focus_id(id)
+}
+pub fn foreground_game() -> Option<GameWindow> {
+    imp::foreground().map(|(_, w)| w)
+}
+pub fn foreground_id() -> i64 {
+    imp::foreground_id()
 }

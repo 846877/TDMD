@@ -9,6 +9,10 @@ export type MultiSettings = {
   /** Raccourcis « perso suivant » / « perso précédent ». */
   next?: string;
   prev?: string;
+  /** Raccourci qui ouvre la roue des persos (au curseur). */
+  wheel?: string;
+  /** TDMD passe tout seul sur le perso dont la fenêtre Dofus est au premier plan. */
+  follow: boolean;
   /** Passer aussi la fenêtre Dofus du perso au premier plan. */
   focusGame: boolean;
   /** Nom à chercher dans le titre de la fenêtre du jeu (par défaut : le nom du perso dans TDMD). */
@@ -20,7 +24,7 @@ const listeners = new Set<() => void>();
 let settings: MultiSettings = load();
 
 function load(): MultiSettings {
-  const base: MultiSettings = { hotkeys: {}, focusGame: true, windowName: {} };
+  const base: MultiSettings = { hotkeys: {}, focusGame: true, windowName: {}, follow: true };
   try {
     return { ...base, ...JSON.parse(localStorage.getItem(KEY) ?? "{}") };
   } catch {
@@ -124,7 +128,7 @@ export async function applyHotkeys() {
     await ensureListener();
     const persos = progressStore.profiles().map((p) => ({ pid: p.id, window: windowNameOf(p.id), combo: settings.hotkeys[p.id] ?? "" }));
     const failed = await invoke<string[]>("set_hotkeys", {
-      config: { persos, next: settings.next ?? "", prev: settings.prev ?? "", focus: settings.focusGame },
+      config: { persos, next: settings.next ?? "", prev: settings.prev ?? "", wheel: settings.wheel ?? "", focus: settings.focusGame, follow: settings.follow },
       current: progressStore.profile().id,
     });
     hotkeyErrors = failed.map(prettyCombo);
@@ -139,9 +143,10 @@ async function ensureListener() {
   if (listening) return;
   listening = true;
   const { listen } = await import("@tauri-apps/api/event");
-  await listen<{ pid: string; ok: boolean; focused: boolean }>("tdmd-hotkey", (e) => {
-    const { pid, ok, focused } = e.payload;
+  await listen<{ pid: string; ok: boolean; focused: boolean; follow?: boolean }>("tdmd-hotkey", (e) => {
+    const { pid, ok, focused, follow } = e.payload;
     progressStore.switchProfile(pid);
+    if (follow) return; // changement de fenêtre à la main : on suit sans message
     const name = progressStore.profiles().find((p) => p.id === pid)?.name ?? "";
     notify(!focused ? `Perso affiché : ${name}` : ok ? `${name} : fenêtre Dofus au premier plan` : `${name} : fenêtre « ${windowNameOf(pid)} » introuvable`, ok);
   });
@@ -170,11 +175,20 @@ export function comboFromEvent(e: KeyboardEvent | React.KeyboardEvent): string |
   return [...mods, code].join("+");
 }
 
+/** Bouton de souris pressé → raccourci (molette, boutons latéraux). Le clic gauche et droit restent libres. */
+export function comboFromMouse(e: MouseEvent | React.MouseEvent): string | null {
+  const btn = e.button === 1 ? "MouseMiddle" : e.button === 3 ? "Mouse4" : e.button === 4 ? "Mouse5" : null;
+  if (!btn) return null;
+  const mods = [e.ctrlKey && "Control", e.altKey && "Alt", e.shiftKey && "Shift"].filter(Boolean) as string[];
+  return [...mods, btn].join("+");
+}
+
 export function prettyCombo(c?: string) {
   if (!c) return "";
   return c
     .split("+")
-    .map((k) => k.replace(/^Control$/, "Ctrl").replace(/^Digit/, "").replace(/^Key/, "").replace(/^Numpad/, "Pavé "))
+    .map((k) => k.replace(/^Control$/, "Ctrl").replace(/^Shift$/, "Maj").replace(/^Digit/, "").replace(/^Key/, "").replace(/^Numpad/, "Pavé ")
+      .replace(/^MouseMiddle$/, "Clic molette").replace(/^Mouse4$/, "Souris 4").replace(/^Mouse5$/, "Souris 5"))
     .join(" + ");
 }
 

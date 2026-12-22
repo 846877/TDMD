@@ -16,11 +16,15 @@ const GROUPS: { name: string; match: (cat: string) => boolean }[] = [
   { name: "Zones du monde", match: () => true },
 ];
 
+// Catégorie et filtres gardés quand on ouvre une quête puis qu'on revient.
+const memo = { search: "", category: null as number | null, maxLevel: 200, hideDone: false };
+
 export function QuestsTab({ data, openQuest }: { data: AllData; openQuest: (id: number) => void }) {
-  const [search, setSearch] = useState("");
-  const [category, setCategory] = useState<number | null>(null);
-  const [maxLevel, setMaxLevel] = useState(200);
-  const [hideDone, setHideDone] = useState(false);
+  const [search, setSearch] = useState(memo.search);
+  const [category, setCategory] = useState<number | null>(memo.category);
+  const [maxLevel, setMaxLevel] = useState(memo.maxLevel);
+  const [hideDone, setHideDone] = useState(memo.hideDone);
+  Object.assign(memo, { search, category, maxLevel, hideDone });
   const [confirmAll, setConfirmAll] = useState(false);
   const [lastBulk, setLastBulk] = useState<{ n: number; prev: { key: string; step: number; done: boolean }[] } | null>(null);
   const profile = useSyncExternalStore(progressStore.subscribe, () => progressStore.profile());

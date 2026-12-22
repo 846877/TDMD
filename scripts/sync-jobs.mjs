@@ -41,7 +41,7 @@ const fr = (n) => n?.fr ?? "";
 // Les métiers « mage » montent en forgemageant, pas avec des recettes.
 const MAGES = new Set([44, 48, 62, 63, 64, 74, 75]);
 
-const jobs = (await get("/jobs", { $limit: 50 })).data.filter((j) => j.id !== 1);
+const jobs = (await get("/jobs", { $limit: 50 })).data.filter((j) => ![1, 75, 78].includes(j.id)); // 75 Parchomage, 78 Bestiologue : métiers de test, pas dans le jeu
 const skills = await getAll("/skills", { "$select[]": ["id", "parentJobId", "gatheredRessourceItem", "levelMin", "name"] });
 const recipes = await getAll("/recipes");
 // Ratio d'XP par type d'objet (le pain rapporte 5 %, un équipement 100 %…).

@@ -32,7 +32,9 @@ export function OverviewView({
   const isDone = (q: number) => reader.isQuestFinished(q) || reader.questDone(q) >= questTotal(data, q);
   const kindLabel = dofusFor(data, target) ? "Dofus" : target.kind === "achievement" ? "succès" : "parcours";
   // Objectifs des succès de l'objectif lui-même (ceux d'un Dofus prérequis sont comptés dans sa carte).
-  const ownExtras = route.extras.filter((e) => route.achs.has(Number(e.key.split(":")[1])));
+  // (Les succès « à faire en entier » d'une étape ont déjà leur propre case dans la liste des étapes.)
+  const ownExtras = route.extras.filter((e) => route.achs.has(Number(e.key.split(":")[1])) &&
+    !(e.key.startsWith("achdone:") && Number(e.key.split(":")[1]) !== target.id));
   const extrasTodo = ownExtras.filter((e) => !reader.isExtraDone(e.key));
   const extrasDone = ownExtras.filter((e) => reader.isExtraDone(e.key));
   const guide = data.guides?.get(targetKey(target));
@@ -146,6 +148,7 @@ export function OverviewView({
       ...route.quests.map((q) => ({ key: `quest:${q}`, step: questTotal(data, q), done: true })),
       ...route.extras.map((e) => ({ key: e.key, step: 1, done: true })),
       ...manualKeys.map((k) => ({ key: k, step: 1, done: true })),
+      ...(target.kind === "achievement" ? [{ key: `achdone:${target.id}`, step: 1, done: true }] : []),
     ];
     setLastBulk(progressStore.setMany(changes));
     setConfirmAll(false);
@@ -246,7 +249,12 @@ export function OverviewView({
           if (hideDone && ok) return null;
           return (
             <label key={key} className={`check-row step-solo ${ok ? "is-done" : ""}`}>
-              <input type="checkbox" checked={ok} onChange={() => progressStore.setExtraDone(k, !ok)} />
+              <input type="checkbox" checked={ok} onChange={() => {
+                // Coche (ou décoche) le succès et tous ses objectifs d'un coup.
+                const id = Number(key.slice(1));
+                const keys = [k, ...route.extras.filter((e) => e.key.startsWith(`ach:${id}:`)).map((e) => e.key)];
+                progressStore.setMany(keys.map((x) => ({ key: x, step: ok ? 0 : 1, done: !ok })));
+              }} />
               <span className="box"><IconCheck size={12} /></span>
               <span className="item-body"><strong>{title}</strong><small>succès à réaliser en jeu (combat ou donjon)</small></span>
             </label>

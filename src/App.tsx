@@ -126,7 +126,11 @@ export default function App() {
     progressStore.addActive(id, t);
     openGuide(id);
   };
-  const showOverview = (t: RouteTarget) => setUi({ ...ui, overview: t, ovBack: [] });
+  const showOverview = (t: RouteTarget) => {
+    // On retiendra où on était dans la liste (succès, Dofus…) pour y revenir au même endroit.
+    ovScroll.current = [contentRef.current?.scrollTop ?? 0];
+    setUi({ ...ui, overview: t, ovBack: [] });
+  };
   const activeCount = profile.active.length;
   const guideExists = ui.guide && profile.active.some((a) => a.id === ui.guide);
 
@@ -163,7 +167,7 @@ export default function App() {
         }}
         onFollow={openGuide}
         openQuest={openQuest} openTarget={(t) => {
-          ovScroll.current = [...ovScroll.current.slice(0, (ui.ovBack ?? []).length), contentRef.current?.scrollTop ?? 0];
+          ovScroll.current = [...ovScroll.current.slice(0, (ui.ovBack ?? []).length + 1), contentRef.current?.scrollTop ?? 0];
           setUi({ ...ui, overview: t, ovBack: [...(ui.ovBack ?? []), ui.overview!] });
         }} />
     );
@@ -191,7 +195,7 @@ export default function App() {
       />
     );
   } else if (ui.tab === "dofus" && ui.ocre) {
-    content = <OcreView onBack={() => setUi({ ...ui, ocre: false })} />;
+    content = <OcreView data={data} onBack={() => setUi({ ...ui, ocre: false })} openQuest={openQuest} follow={follow} />;
   } else if (ui.tab === "dofus") {
     content = <DofusTab data={data} overview={showOverview} openOcre={() => setUi({ ...ui, ocre: true })} />;
   } else if (ui.tab === "quests") {

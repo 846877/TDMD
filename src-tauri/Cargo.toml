@@ -1,6 +1,6 @@
 [package]
 name = "guide-dofus"
-version = "1.2.20"
+version = "1.2.21"
 description = "Add-on personnel de guides pour Dofus 3"
 authors = ["Quentin"]
 edition = "2024"
@@ -38,4 +38,4 @@ tauri-plugin-updater = "2"
 tauri-plugin-global-shortcut = "2"
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_System_Threading", "Win32_UI_Input_KeyboardAndMouse"] }
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_System_Threading", "Win32_UI_Input_KeyboardAndMouse", "Win32_Graphics_Gdi"] }

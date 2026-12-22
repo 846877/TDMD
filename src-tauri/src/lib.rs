@@ -1,3 +1,5 @@
+use tauri::Manager;
+
 mod hotkeys;
 mod winfocus;
 
@@ -26,14 +28,21 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
-        .manage(hotkeys::State::default())
+        // La fenêtre principale fermée, on quitte tout (la roue des persos reste sinon cachée en arrière-plan).
+        .on_window_event(|window, event| {
+            if window.label() == "main" && matches!(event, tauri::WindowEvent::Destroyed) {
+                window.app_handle().exit(0);
+            }
+        })
         .invoke_handler(tauri::generate_handler![
             list_game_windows,
             focus_game_window,
             focus_game_window_id,
             hotkeys::set_hotkeys,
             hotkeys::pause_hotkeys,
-            hotkeys::set_current_perso
+            hotkeys::set_current_perso,
+            hotkeys::wheel_pick,
+            hotkeys::wheel_close
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

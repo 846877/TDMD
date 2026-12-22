@@ -2,31 +2,54 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { IconBack, IconCheck, IconNext } from "../components/Icons";
 import { DofusImage } from "../components/TargetIcon";
 import type { AllData } from "../lib/guides";
-import { applyHotkeys, comboFromEvent, focusWindow, pauseHotkeys, hotkeyErrors, listGameWindows, multiStore, prettyCombo, switchTo, windowNameOf, type GameWin } from "../lib/multi";
+import { applyHotkeys, comboFromEvent, comboFromMouse, focusWindow, pauseHotkeys, hotkeyErrors, listGameWindows, multiStore, prettyCombo, switchTo, windowNameOf, type GameWin } from "../lib/multi";
 import { progressStore, readerOf } from "../lib/progress";
 import { collect, targetProgress, type RouteTarget } from "../lib/route";
 
 const isTauri = () => typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
-/** Bouton qui enregistre la prochaine combinaison de touches. */
+/** Bouton qui enregistre la prochaine touche ou le prochain bouton de souris (molette, boutons latéraux). */
 function HotkeyInput({ value, onChange }: { value?: string; onChange: (v: string | undefined) => void }) {
   const [rec, setRecState] = useState(false);
   const setRec = (on: boolean) => {
     setRecState(on);
     void (on ? pauseHotkeys() : applyHotkeys());
   };
+  // Pendant l'enregistrement, on écoute toute la fenêtre (le bouton n'a pas toujours le focus clavier).
+  useEffect(() => {
+    if (!rec) return;
+    const key = (e: KeyboardEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.key === "Escape") return setRec(false);
+      const c = comboFromEvent(e);
+      if (c) { onChange(c); setRec(false); }
+    };
+    const mouse = (e: MouseEvent) => {
+      const c = comboFromMouse(e);
+      if (!c) return;
+      e.preventDefault();
+      e.stopPropagation();
+      onChange(c);
+      setRec(false);
+    };
+    const block = (e: MouseEvent) => { if (e.button === 1 || e.button === 3 || e.button === 4) e.preventDefault(); };
+    window.addEventListener("keydown", key, true);
+    window.addEventListener("mousedown", mouse, true);
+    window.addEventListener("mouseup", block, true);
+    window.addEventListener("auxclick", block, true);
+    return () => {
+      window.removeEventListener("keydown", key, true);
+      window.removeEventListener("mousedown", mouse, true);
+      window.removeEventListener("mouseup", block, true);
+      window.removeEventListener("auxclick", block, true);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rec]);
   return (
     <span className="hk">
-      <button className={`hk-btn ${rec ? "rec" : ""}`} onClick={() => setRec(!rec)}
-        onKeyDown={(e) => {
-          if (!rec) return;
-          e.preventDefault();
-          if (e.key === "Escape") return setRec(false);
-          const c = comboFromEvent(e);
-          if (c) { onChange(c); setRec(false); }
-        }}
-        onBlur={() => setRec(false)}>
-        {rec ? "appuie sur les touches…" : value ? prettyCombo(value) : "aucun"}
+      <button className={`hk-btn ${rec ? "rec" : ""}`} onClick={() => setRec(!rec)}>
+        {rec ? "touche ou bouton…" : value ? prettyCombo(value) : "aucun"}
       </button>
       {value && !rec && <button className="hk-x" onClick={() => onChange(undefined)} aria-label="Retirer le raccourci">×</button>}
     </span>
@@ -139,10 +162,12 @@ export function MultiView({ data, onBack, overview }: { data: AllData; onBack: (
       <p className="hint">
         Un raccourci par perso : TDMD passe sur ce perso et, si tu le veux, met sa fenêtre Dofus au premier plan (comme un clic
         sur la barre des tâches, rien n'est envoyé au jeu). Clique sur le bouton puis appuie sur la touche de ton choix, seule
-        ou avec Ctrl / Alt / Maj (Échap pour annuler, × pour effacer). Attention : la touche choisie ne sera plus reçue par le
+        ou avec Ctrl / Alt / Maj, ou sur un bouton de souris (clic molette, boutons latéraux 4 et 5). Échap pour annuler,
+        × pour effacer. Attention : la touche choisie ne sera plus reçue par le
         jeu, évite donc une touche dont tu te sers en combat.
       </p>
       <label className="hide-done"><input type="checkbox" checked={multi.focusGame} onChange={(e) => multiStore.set({ focusGame: e.target.checked })} /> Mettre aussi la fenêtre Dofus du perso au premier plan</label>
+      <label className="hide-done"><input type="checkbox" checked={multi.follow} onChange={(e) => multiStore.set({ follow: e.target.checked })} /> Suivre la fenêtre active : quand tu changes de fenêtre Dofus à la main, TDMD passe sur le bon perso</label>
       <div className="list">
         {profiles.map((p) => (
           <div key={p.id} className="hk-row">
@@ -174,6 +199,11 @@ export function MultiView({ data, onBack, overview }: { data: AllData; onBack: (
         <div className="hk-row">
           <strong>Perso précédent</strong>
           <HotkeyInput value={multi.prev} onChange={(v) => multiStore.set({ prev: v })} />
+        </div>
+        <div className="hk-row">
+          <strong>Roue des persos</strong>
+          <HotkeyInput value={multi.wheel} onChange={(v) => multiStore.set({ wheel: v })} />
+          <small>ouvre une roue sous la souris : clique sur le perso voulu</small>
         </div>
       </div>
       {hotkeyErrors.length > 0 && <p className="hint warn">Raccourci déjà pris par une autre appli : {hotkeyErrors.join(", ")}. Choisis-en un autre.</p>}

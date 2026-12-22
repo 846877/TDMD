@@ -1,11 +1,14 @@
-//! Raccourcis clavier globaux du multi-compte, gérés côté Rust : la fenêtre Dofus est mise au premier plan
-//! au moment même où Windows signale la touche (sinon il refuse souvent le changement de fenêtre).
+//! Multi-compte : raccourcis globaux (clavier et boutons de souris), roue de sélection des persos,
+//! et suivi de la fenêtre Dofus active. La fenêtre du jeu est mise au premier plan au moment même où
+//! Windows signale la touche (sinon il refuse souvent le changement de fenêtre).
+//! Rien n'est lu dans le jeu et rien ne lui est envoyé : on ne fait que choisir quelle fenêtre passe devant.
 
-use std::sync::Mutex;
-use tauri::{AppHandle, Emitter, Manager, Runtime};
+use std::sync::{Mutex, OnceLock};
+use std::time::Duration;
+use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 
-#[derive(serde::Deserialize, Clone)]
+#[derive(serde::Deserialize, Clone, Default)]
 pub struct Perso {
     pub pid: String,
     /// Pseudo cherché dans le titre de la fenêtre du jeu (vide : pas de changement de fenêtre).
@@ -14,12 +17,17 @@ pub struct Perso {
     pub combo: String,
 }
 
-#[derive(serde::Deserialize, Clone)]
+#[derive(serde::Deserialize, Clone, Default)]
 pub struct Config {
     pub persos: Vec<Perso>,
     pub next: String,
     pub prev: String,
+    #[serde(default)]
+    pub wheel: String,
     pub focus: bool,
+    /// Suivre la fenêtre Dofus active : TDMD passe sur le bon perso quand on change de fenêtre à la main.
+    #[serde(default)]
+    pub follow: bool,
 }
 
 #[derive(serde::Serialize, Clone)]
@@ -27,33 +35,50 @@ struct Fired {
     pid: String,
     ok: bool,
     focused: bool,
+    /// Vrai quand c'est le suivi de la fenêtre active (pas de message à afficher).
+    follow: bool,
 }
 
-#[derive(Default)]
-pub struct State {
-    config: Mutex<Option<Config>>,
-    current: Mutex<String>,
+#[derive(Clone)]
+enum Action {
+    Perso(String),
+    Next,
+    Prev,
+    Wheel,
 }
 
-fn fire<R: Runtime>(app: &AppHandle<R>, pid: &str) {
-    let st = app.state::<State>();
-    let cfg = st.config.lock().unwrap().clone();
-    let Some(cfg) = cfg else { return };
+static APP: OnceLock<AppHandle> = OnceLock::new();
+static CONFIG: Mutex<Option<Config>> = Mutex::new(None);
+static CURRENT: Mutex<String> = Mutex::new(String::new());
+/// Raccourcis à la souris : (bouton, Ctrl, Alt, Maj, action).
+static MOUSE: Mutex<Vec<(MouseBtn, bool, bool, bool, Action)>> = Mutex::new(Vec::new());
+
+#[derive(Clone, Copy, PartialEq)]
+enum MouseBtn {
+    Middle,
+    X1,
+    X2,
+}
+
+fn config() -> Option<Config> {
+    CONFIG.lock().unwrap().clone()
+}
+
+fn fire(app: &AppHandle, pid: &str) {
+    let Some(cfg) = config() else { return };
     let Some(p) = cfg.persos.iter().find(|p| p.pid == pid) else { return };
     let focused = cfg.focus && !p.window.trim().is_empty();
     let ok = if focused { crate::winfocus::focus_game_window(&p.window) } else { true };
-    *st.current.lock().unwrap() = pid.to_string();
-    let _ = app.emit("tdmd-hotkey", Fired { pid: pid.to_string(), ok, focused });
+    *CURRENT.lock().unwrap() = pid.to_string();
+    let _ = app.emit("tdmd-hotkey", Fired { pid: pid.to_string(), ok, focused, follow: false });
 }
 
-fn cycle<R: Runtime>(app: &AppHandle<R>, dir: i32) {
-    let st = app.state::<State>();
-    let cfg = st.config.lock().unwrap().clone();
-    let Some(cfg) = cfg else { return };
+fn cycle(app: &AppHandle, dir: i32) {
+    let Some(cfg) = config() else { return };
     if cfg.persos.is_empty() {
         return;
     }
-    let cur = st.current.lock().unwrap().clone();
+    let cur = CURRENT.lock().unwrap().clone();
     let n = cfg.persos.len() as i32;
     let i = cfg.persos.iter().position(|p| p.pid == cur).map(|i| i as i32).unwrap_or(-1);
     let j = ((i + dir) % n + n) % n;
@@ -61,45 +86,265 @@ fn cycle<R: Runtime>(app: &AppHandle<R>, dir: i32) {
     fire(app, &pid);
 }
 
+fn run(app: &AppHandle, a: &Action) {
+    match a {
+        Action::Perso(pid) => fire(app, pid),
+        Action::Next => cycle(app, 1),
+        Action::Prev => cycle(app, -1),
+        Action::Wheel => open_wheel(app),
+    }
+}
+
+/// « Mouse4 », « Ctrl+Mouse5 »… → bouton de souris + modificateurs.
+fn parse_mouse(combo: &str) -> Option<(MouseBtn, bool, bool, bool)> {
+    let mut ctrl = false;
+    let mut alt = false;
+    let mut shift = false;
+    let mut btn = None;
+    for t in combo.split('+') {
+        match t.trim().to_lowercase().as_str() {
+            "control" | "ctrl" => ctrl = true,
+            "alt" => alt = true,
+            "shift" => shift = true,
+            "mousemiddle" => btn = Some(MouseBtn::Middle),
+            "mouse4" => btn = Some(MouseBtn::X1),
+            "mouse5" => btn = Some(MouseBtn::X2),
+            _ => return None,
+        }
+    }
+    btn.map(|b| (b, ctrl, alt, shift))
+}
+
 /// Remplace tous les raccourcis. Renvoie ceux qui n'ont pas pu être pris (déjà utilisés ailleurs, touche inconnue).
 #[tauri::command]
-pub fn set_hotkeys<R: Runtime>(app: AppHandle<R>, config: Config, current: String) -> Vec<String> {
+pub fn set_hotkeys(app: AppHandle, config: Config, current: String) -> Vec<String> {
+    let _ = APP.set(app.clone());
     let gs = app.global_shortcut();
     let _ = gs.unregister_all();
-    let st = app.state::<State>();
-    *st.config.lock().unwrap() = Some(config.clone());
-    *st.current.lock().unwrap() = current;
+    *CONFIG.lock().unwrap() = Some(config.clone());
+    *CURRENT.lock().unwrap() = current;
+
+    let mut bindings: Vec<(String, Action)> = Vec::new();
+    for p in &config.persos {
+        bindings.push((p.combo.clone(), Action::Perso(p.pid.clone())));
+    }
+    bindings.push((config.next.clone(), Action::Next));
+    bindings.push((config.prev.clone(), Action::Prev));
+    bindings.push((config.wheel.clone(), Action::Wheel));
+
     let mut failed = Vec::new();
-    let mut reg = |combo: &str, action: Box<dyn Fn(&AppHandle<R>) + Send + Sync>| {
+    let mut mouse = Vec::new();
+    for (combo, action) in bindings {
         if combo.trim().is_empty() {
-            return;
+            continue;
         }
-        let res = gs.on_shortcut(combo, move |app, _s, ev| {
+        if let Some((b, c, a, s)) = parse_mouse(&combo) {
+            mouse.push((b, c, a, s, action));
+            continue;
+        }
+        let res = gs.on_shortcut(combo.as_str(), move |app, _s, ev| {
             if ev.state == ShortcutState::Pressed {
-                action(app);
+                run(app, &action);
             }
         });
         if res.is_err() {
-            failed.push(combo.to_string());
+            failed.push(combo);
         }
-    };
-    for p in &config.persos {
-        let pid = p.pid.clone();
-        reg(&p.combo, Box::new(move |app| fire(app, &pid)));
     }
-    reg(&config.next, Box::new(|app| cycle(app, 1)));
-    reg(&config.prev, Box::new(|app| cycle(app, -1)));
+    let has_mouse = !mouse.is_empty();
+    *MOUSE.lock().unwrap() = mouse;
+    if has_mouse {
+        mouse_hook::start();
+    }
+    follow::start();
     failed
 }
 
 /// Coupe tous les raccourcis (pendant qu'on en enregistre un nouveau).
 #[tauri::command]
-pub fn pause_hotkeys<R: Runtime>(app: AppHandle<R>) {
+pub fn pause_hotkeys(app: AppHandle) {
     let _ = app.global_shortcut().unregister_all();
+    MOUSE.lock().unwrap().clear();
 }
 
 /// Perso affiché dans TDMD (pour « suivant / précédent »).
 #[tauri::command]
-pub fn set_current_perso<R: Runtime>(app: AppHandle<R>, pid: String) {
-    *app.state::<State>().current.lock().unwrap() = pid;
+pub fn set_current_perso(pid: String) {
+    *CURRENT.lock().unwrap() = pid;
+}
+
+// ---------- Roue de sélection ----------
+
+fn open_wheel(app: &AppHandle) {
+    const SIZE: f64 = 300.0;
+    let win = match app.get_webview_window("wheel") {
+        Some(w) => w,
+        None => match WebviewWindowBuilder::new(app, "wheel", WebviewUrl::App("index.html#wheel".into()))
+            .title("TDMD")
+            .inner_size(SIZE, SIZE)
+            .decorations(false)
+            .transparent(true)
+            .shadow(false)
+            .always_on_top(true)
+            .skip_taskbar(true)
+            .resizable(false)
+            .visible(false)
+            .build()
+        {
+            Ok(w) => w,
+            Err(_) => return,
+        },
+    };
+    // Centrée sur le curseur de la souris.
+    if let Some((x, y)) = cursor_pos() {
+        let scale = win.scale_factor().unwrap_or(1.0);
+        let half = (SIZE * scale / 2.0) as i32;
+        let _ = win.set_position(tauri::PhysicalPosition::new(x - half, y - half));
+    }
+    let _ = win.emit("tdmd-wheel-open", ());
+    let _ = win.show();
+    let _ = win.set_focus();
+}
+
+#[cfg(windows)]
+fn cursor_pos() -> Option<(i32, i32)> {
+    use windows_sys::Win32::Foundation::POINT;
+    use windows_sys::Win32::UI::WindowsAndMessaging::GetCursorPos;
+    let mut p = POINT { x: 0, y: 0 };
+    if unsafe { GetCursorPos(&mut p) } != 0 { Some((p.x, p.y)) } else { None }
+}
+#[cfg(not(windows))]
+fn cursor_pos() -> Option<(i32, i32)> {
+    None
+}
+
+/// Choix d'un perso dans la roue.
+#[tauri::command]
+pub fn wheel_pick(app: AppHandle, pid: String) {
+    if let Some(w) = app.get_webview_window("wheel") {
+        let _ = w.hide();
+    }
+    fire(&app, &pid);
+}
+
+#[tauri::command]
+pub fn wheel_close(app: AppHandle) {
+    if let Some(w) = app.get_webview_window("wheel") {
+        let _ = w.hide();
+    }
+}
+
+// ---------- Suivi de la fenêtre active ----------
+
+mod follow {
+    use super::*;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    static STARTED: AtomicBool = AtomicBool::new(false);
+
+    pub fn start() {
+        if STARTED.swap(true, Ordering::SeqCst) {
+            return;
+        }
+        std::thread::spawn(|| {
+            let mut last = 0i64;
+            loop {
+                std::thread::sleep(Duration::from_millis(300));
+                let Some(cfg) = config() else { continue };
+                if !cfg.follow {
+                    continue;
+                }
+                let id = crate::winfocus::foreground_id();
+                if id == last {
+                    continue;
+                }
+                last = id;
+                let Some(w) = crate::winfocus::foreground_game() else { continue };
+                let pseudo = w.pseudo.to_lowercase();
+                let Some(p) = cfg.persos.iter().find(|p| !p.window.trim().is_empty() && p.window.trim().to_lowercase() == pseudo) else { continue };
+                let mut cur = CURRENT.lock().unwrap();
+                if *cur == p.pid {
+                    continue;
+                }
+                *cur = p.pid.clone();
+                drop(cur);
+                if let Some(app) = APP.get() {
+                    let _ = app.emit("tdmd-hotkey", Fired { pid: p.pid.clone(), ok: true, focused: false, follow: true });
+                }
+            }
+        });
+    }
+}
+
+// ---------- Boutons de souris (Windows) ----------
+
+#[cfg(windows)]
+mod mouse_hook {
+    use super::*;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use windows_sys::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_CONTROL, VK_MENU, VK_SHIFT};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        CallNextHookEx, DispatchMessageW, GetMessageW, MSG, MSLLHOOKSTRUCT, SetWindowsHookExW, TranslateMessage, WH_MOUSE_LL,
+        WM_MBUTTONDOWN, WM_MBUTTONUP, WM_XBUTTONDOWN, WM_XBUTTONUP,
+    };
+
+    static STARTED: AtomicBool = AtomicBool::new(false);
+
+    fn down(vk: u16) -> bool {
+        unsafe { (GetAsyncKeyState(vk as i32) as u16 & 0x8000) != 0 }
+    }
+
+    fn matching(btn: MouseBtn) -> Option<Action> {
+        let (c, a, s) = (down(VK_CONTROL), down(VK_MENU), down(VK_SHIFT));
+        MOUSE.lock().unwrap().iter().find(|(b, bc, ba, bs, _)| *b == btn && *bc == c && *ba == a && *bs == s).map(|x| x.4.clone())
+    }
+
+    unsafe extern "system" fn proc(code: i32, w: WPARAM, l: LPARAM) -> LRESULT {
+        unsafe {
+            if code >= 0 {
+                let msg = w as u32;
+                let info = &*(l as *const MSLLHOOKSTRUCT);
+                let btn = match msg {
+                    WM_MBUTTONDOWN | WM_MBUTTONUP => Some(MouseBtn::Middle),
+                    WM_XBUTTONDOWN | WM_XBUTTONUP => Some(if (info.mouseData >> 16) & 0xFFFF == 1 { MouseBtn::X1 } else { MouseBtn::X2 }),
+                    _ => None,
+                };
+                if let Some(b) = btn {
+                    if let Some(action) = matching(b) {
+                        // Le bouton sert de raccourci : on l'agit à l'appui, et on ne le transmet pas.
+                        if msg == WM_MBUTTONDOWN || msg == WM_XBUTTONDOWN {
+                            if let Some(app) = APP.get() {
+                                run(app, &action);
+                            }
+                        }
+                        return 1;
+                    }
+                }
+            }
+            CallNextHookEx(std::ptr::null_mut(), code, w, l)
+        }
+    }
+
+    pub fn start() {
+        if STARTED.swap(true, Ordering::SeqCst) {
+            return;
+        }
+        std::thread::spawn(|| unsafe {
+            let hook = SetWindowsHookExW(WH_MOUSE_LL, Some(proc), std::ptr::null_mut(), 0);
+            if hook.is_null() {
+                STARTED.store(false, Ordering::SeqCst);
+                return;
+            }
+            let mut msg: MSG = std::mem::zeroed();
+            while GetMessageW(&mut msg, std::ptr::null_mut(), 0, 0) > 0 {
+                TranslateMessage(&msg);
+                DispatchMessageW(&msg);
+            }
+        });
+    }
+}
+
+#[cfg(not(windows))]
+mod mouse_hook {
+    pub fn start() {}
 }

@@ -81,7 +81,8 @@ export function readerOf(p: Profile): ProgressReader {
   return {
     questDone: (id) => prog[`quest:${id}`]?.step ?? 0,
     isQuestFinished: (id) => prog[`quest:${id}`]?.done ?? false,
-    isExtraDone: (key) => prog[key]?.done ?? false,
+    // Un succès coché « fait » en entier valide aussi chacun de ses objectifs.
+    isExtraDone: (key) => (prog[key]?.done ?? false) || (key.startsWith("ach:") && (prog[`achdone:${key.split(":")[1]}`]?.done ?? false)),
     breed: () => prog["breed"]?.step || undefined,
   };
 }
@@ -115,6 +116,11 @@ export const progressStore = {
   },
   profile(): Profile {
     return store.profiles[store.current];
+  },
+  /** Relit la sauvegarde (fenêtre secondaire, ex. la roue des persos). */
+  reload() {
+    store = load();
+    listeners.forEach((l) => l());
   },
   get(key: string) {
     return this.profile().progress[key] ?? NOT_STARTED;
