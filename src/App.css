@@ -629,3 +629,20 @@ html.is-wheel body::before, html.is-wheel body::after { display: none !important
 .ach-row > .check-hit { margin: 0; padding: 6px 2px 6px 4px; }
 .ach-row > .check-hit input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .ach-row > .item { flex: 1; min-width: 0; }
+
+/* Mode mini : persos et contenu compacts */
+.mini-pf { flex: none; display: flex; gap: 3px; overflow-x: auto; scrollbar-width: none; }
+.mini-pf::-webkit-scrollbar { display: none; }
+.mini-pf-chip { flex: 1 0 auto; min-width: 0; max-width: 50%; padding: 3px 7px; border-radius: 5px; border: 1px solid var(--line); background: var(--card);
+  color: var(--muted); font-family: var(--mono); font-size: 10.5px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mini-pf-chip:hover { color: var(--gold); border-color: #39ff8866; }
+.mini-pf-chip.on { color: #04140a; background: var(--gold); border-color: var(--gold); font-weight: 700; box-shadow: 0 0 6px #39ff8866; }
+.mini-pf-chip.in-team:not(.on) { border-color: #2de2e688; color: var(--cyan); }
+.mini-content .intro { display: none; }
+.mini-content .dofus-grid { grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); gap: 6px; }
+.mini-content .dofus { padding: 8px 4px; gap: 3px; }
+.mini-content .dofus .dofus-img { width: 38px !important; height: 38px !important; }
+.mini-content .dofus strong { font-size: 11.5px; }
+.mini-content .ov-head { gap: 8px; }
+.mini-content .cta { padding: 8px; }
+.mini-content .hint { font-size: 11.5px; }

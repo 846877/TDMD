@@ -19,7 +19,7 @@ import { QuestsTab } from "./views/QuestsTab";
 import { QuestDetail } from "./views/QuestDetail";
 import { OcreView } from "./views/OcreView";
 import { MultiView } from "./views/MultiView";
-import { MiniProfileBtn, MultiToast, ProfileStrip } from "./components/MultiBits";
+import { MiniProfiles, MultiToast, ProfileStrip } from "./components/MultiBits";
 import { applyHotkeys } from "./lib/multi";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import "@fontsource-variable/jetbrains-mono";
@@ -237,10 +237,10 @@ export default function App() {
           <div className="mini-target" data-tauri-drag-region title="Glisser pour déplacer">
             <span>&gt;_ TDMD · {ui.multi ? "Multi-compte" : TABS.find((t) => t.id === ui.tab)?.label}</span>
           </div>
-          <MiniProfileBtn />
           <button className="mini-icon" onClick={toggleMini} title="Agrandir" aria-label="Agrandir"><IconExpand size={14} /></button>
         </div>
         {tabs}
+        <MiniProfiles />
         <main className="content mini-content" ref={contentRef}>
           <ErrorBoundary onReset={() => setUi({ ...ui, tab: "current", guide: null, overview: null, quests: [] })}>{content}</ErrorBoundary>
         </main>

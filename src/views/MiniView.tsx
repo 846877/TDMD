@@ -4,7 +4,7 @@ import { TargetIcon } from "../components/TargetIcon";
 import type { AllData } from "../lib/guides";
 import { progressStore } from "../lib/progress";
 import { BreedPicker } from "../components/BreedPicker";
-import { MiniProfileBtn, TeamChips } from "../components/MultiBits";
+import { MiniProfiles, TeamChips } from "../components/MultiBits";
 import { copyTravel, openGuide, useGuide } from "../lib/useGuide";
 
 /**
@@ -56,10 +56,10 @@ export function MiniView({
             {profile.active.findIndex((a) => a.id === id) + 1}/{profile.active.length}
           </button>
         )}
-        <MiniProfileBtn />
         <button className="mini-icon" onClick={onExpand} title="Agrandir" aria-label="Agrandir"><IconExpand size={14} /></button>
       </div>
       {tabs}
+      <MiniProfiles />
 
       {route?.needsBreed && (
         <div className="breed-ask mini-breed">

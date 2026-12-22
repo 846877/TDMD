@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { cycleProfile, lastEvent, multiStore, prettyCombo, switchTo } from "../lib/multi";
+import { lastEvent, multiStore, prettyCombo, switchTo } from "../lib/multi";
 import { progressStore } from "../lib/progress";
 import { IconCheck } from "./Icons";
 
@@ -42,14 +42,38 @@ export function ProfileStrip({ onSettings }: { onSettings: () => void }) {
   );
 }
 
-/** Mode mini : passe au perso suivant d'un clic (affiche le perso en cours). */
-export function MiniProfileBtn() {
+/**
+ * Noms courts pour le mode mini : on retire le début commun (« Mototo-Tueur », « Mototo-Tueuse » → « Tueur », « Tueuse »).
+ */
+export function shortNames(names: string[]): string[] {
+  if (names.length < 2) return names;
+  let pre = names[0];
+  for (const n of names) while (pre && !n.toLowerCase().startsWith(pre.toLowerCase())) pre = pre.slice(0, -1);
+  // On coupe sur un séparateur pour ne pas couper un mot en deux.
+  const cut = Math.max(pre.lastIndexOf("-"), pre.lastIndexOf(" "), pre.lastIndexOf("_"), pre.lastIndexOf("."));
+  const k = cut >= 1 ? cut + 1 : 0;
+  const out = names.map((n) => n.slice(k).trim());
+  return out.every(Boolean) && new Set(out).size === out.length ? out : names;
+}
+
+/** Mode mini : tous les persos en petites pastilles, un clic pour passer sur l'un d'eux. */
+export function MiniProfiles() {
   const profile = useSyncExternalStore(progressStore.subscribe, () => progressStore.profile());
-  if (progressStore.profiles().length < 2) return null;
+  const multi = useSyncExternalStore(multiStore.subscribe, multiStore.get);
+  const profiles = progressStore.profiles();
+  if (profiles.length < 2) return null;
+  const short = shortNames(profiles.map((p) => p.name));
+  const team = progressStore.team();
   return (
-    <button className="mini-icon wide pf-mini" onClick={() => cycleProfile(1)} title={`${profile.name} : clic pour passer au perso suivant`}>
-      {profile.name.slice(0, 8)}
-    </button>
+    <div className="mini-pf" role="toolbar" aria-label="Changer de perso">
+      {profiles.map((p, i) => (
+        <button key={p.id} className={`mini-pf-chip ${p.id === profile.id ? "on" : ""} ${team.on && team.ids.includes(p.id) ? "in-team" : ""}`}
+          onClick={() => void switchTo(p.id)}
+          title={`${p.name}${multi.hotkeys[p.id] ? ` (${prettyCombo(multi.hotkeys[p.id])})` : ""}`}>
+          {short[i]}
+        </button>
+      ))}
+    </div>
   );
 }
 
