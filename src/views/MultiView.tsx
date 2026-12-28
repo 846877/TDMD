@@ -100,7 +100,7 @@ export function MultiView({ data, onBack, overview }: { data: AllData; onBack: (
     }
     return [...seen.values()];
   }, [data]);
-  const sig = profiles.map((p) => `${p.id}:${p.history.length}`).join("|");
+  const sig = profiles.map((p) => `${p.id}:${p.rev ?? p.history.length}`).join("|");
   const table = useMemo(
     () => dofus.map((d) => ({ ...d, pct: profiles.map((p) => targetProgress(d.target, data, readerOf(p)).pct) })),
     // eslint-disable-next-line react-hooks/exhaustive-deps

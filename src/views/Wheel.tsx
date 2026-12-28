@@ -18,7 +18,9 @@ export function Wheel() {
     let off: (() => void) | undefined;
     // À chaque ouverture : on relit les persos (ajoutés ou renommés dans la fenêtre principale).
     void import("@tauri-apps/api/event").then(({ listen }) =>
-      listen("tdmd-wheel-open", () => { progressStore.reload(); setOpenAt(Date.now()); }).then((u) => (off = u)));
+      listen("tdmd-wheel-open", () => { progressStore.reload(); setOpenAt(Date.now()); }).then((u) => (off = u))).catch(() => {
+      /* hors de l'appli installée */
+    });
     const esc = (e: KeyboardEvent) => e.key === "Escape" && void invoke("wheel_close");
     const blur = () => void invoke("wheel_close");
     window.addEventListener("keydown", esc);

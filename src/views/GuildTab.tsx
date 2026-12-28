@@ -1,3 +1,4 @@
+import { cloudSave } from "../lib/cloudSave";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { IconCheck, IconGuild, IconRefresh, IconX } from "../components/Icons";
 import { DofusImage } from "../components/TargetIcon";
@@ -69,6 +70,7 @@ export function GuildTab({ data }: { data: AllData }) {
             </>
           )}
         </div>
+        <CloudLine admin={false} />
         <div className="g-actions">
           <button className="ghost" onClick={() => guildStore.refresh()}><IconRefresh size={14} /> Vérifier</button>
           <button className="ghost" onClick={() => signOut()}>Se déconnecter</button>
@@ -77,6 +79,23 @@ export function GuildTab({ data }: { data: AllData }) {
     );
   }
   return <GuildHome data={data} me={me} />;
+}
+
+/** État de la sauvegarde en ligne (progression retrouvée sur un autre PC). */
+function CloudLine({ admin }: { admin: boolean }) {
+  const c = useSyncExternalStore(cloudSave.subscribe, cloudSave.get);
+  if (c.status === "off") return null;
+  const when = c.lastAt ? new Date(c.lastAt).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }) : "";
+  return (
+    <p className={`g-cloud ${c.status}`}>
+      {c.status === "syncing" && "Sauvegarde en ligne : synchronisation…"}
+      {c.status === "ok" && `Sauvegarde en ligne ✓ ${when} : connecte-toi avec ce compte sur un autre PC pour y retrouver tes persos.`}
+      {c.status === "no-table" && (admin
+        ? "Sauvegarde en ligne pas encore activée : lance le fichier supabase/sauvegarde.sql dans Supabase (SQL Editor)."
+        : "Sauvegarde en ligne pas encore activée par le chef de guilde.")}
+      {c.status === "error" && `Sauvegarde en ligne : erreur (${c.error}).`}
+    </p>
+  );
 }
 
 function GuildHead({ pseudo, role }: { pseudo: string; role: Role | null }) {
@@ -119,6 +138,7 @@ function AuthForm() {
         <IconGuild size={36} />
         <strong>Guilde {GUILD_NAME}</strong>
         <p>Classement, progression des membres et entraide. Réservé aux membres validés par le chef de guilde.</p>
+        <p>Une fois connecté, ta progression est aussi sauvegardée en ligne : tu la retrouves sur tous tes PC avec le même compte.</p>
       </div>
       <div className="seg">
         <button className={mode === "in" ? "on" : ""} onClick={() => setMode("in")}>Se connecter</button>
@@ -195,9 +215,10 @@ function GuildHome({ data, me }: { data: AllData; me: Member }) {
       <GuildHead pseudo={me.pseudo} role={me.role} />
       <div className="g-sync">
         <span>{g.syncing ? "synchronisation…" : `sync ✓ ${ago(g.lastSync)}`}</span>
-        <button className="ghost small" onClick={() => guildStore.syncNow()} disabled={g.syncing}><IconRefresh size={13} /> Synchroniser</button>
+        <button className="ghost small" onClick={() => { void guildStore.syncNow(); void cloudSave.syncNow(); }} disabled={g.syncing}><IconRefresh size={13} /> Synchroniser</button>
         <button className="ghost small" onClick={() => signOut()}>Déconnexion</button>
       </div>
+      <CloudLine admin={isAdmin} />
       {(g.error || err) && <p className="g-alert">{g.error ?? err}</p>}
 
       {isAdmin && (

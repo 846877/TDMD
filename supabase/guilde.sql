@@ -191,3 +191,29 @@ end $$;
 
 revoke all on function public.set_guild_rank(uuid, text) from public;
 grant execute on function public.set_guild_rank(uuid, text) to authenticated;
+
+-- Sauvegarde en ligne de la progression (ajoutée ensuite, voir aussi sauvegarde.sql)
+create table if not exists public.saves (
+  owner      uuid primary key references auth.users (id) on delete cascade,
+  data       jsonb not null,
+  updated_at timestamptz not null default now(),
+  -- garde-fou : une sauvegarde ne dépasse pas 5 Mo
+  constraint saves_size check (pg_column_size(data) < 5 * 1024 * 1024)
+);
+
+alter table public.saves enable row level security;
+
+drop policy if exists "saves: lire la sienne" on public.saves;
+create policy "saves: lire la sienne" on public.saves
+  for select to authenticated using (owner = auth.uid());
+
+drop policy if exists "saves: créer la sienne" on public.saves;
+create policy "saves: créer la sienne" on public.saves
+  for insert to authenticated with check (owner = auth.uid());
+
+drop policy if exists "saves: modifier la sienne" on public.saves;
+create policy "saves: modifier la sienne" on public.saves
+  for update to authenticated using (owner = auth.uid()) with check (owner = auth.uid());
+
+revoke all on public.saves from anon, authenticated;
+grant select, insert, update on public.saves to authenticated;

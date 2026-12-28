@@ -16,14 +16,12 @@ mod imp {
     use super::GameWindow;
     use windows_sys::Win32::Foundation::{BOOL, CloseHandle, HWND, LPARAM};
     use windows_sys::Win32::System::Threading::{
-        GetCurrentProcessId, GetCurrentThreadId, OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
+        GetCurrentProcessId, OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
     };
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         BringWindowToTop, EnumWindows, GetForegroundWindow, GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId,
-        IsIconic, IsWindowVisible, SW_RESTORE, SetForegroundWindow, ShowWindow,
+        IsIconic, IsWindowVisible, SW_RESTORE, SetForegroundWindow, ShowWindow, SwitchToThisWindow,
     };
-    use windows_sys::Win32::UI::Input::KeyboardAndMouse::SetFocus;
-    use windows_sys::Win32::System::Threading::AttachThreadInput;
 
     fn title_of(h: HWND) -> String {
         unsafe {
@@ -152,18 +150,15 @@ mod imp {
             if IsIconic(h) != 0 {
                 ShowWindow(h, SW_RESTORE);
             }
-            // Windows refuse parfois le premier plan à une autre appli : on se rattache un instant
-            // à la fenêtre active (méthode classique des gestionnaires de fenêtres).
-            let fg = GetForegroundWindow();
-            let fg_thread = GetWindowThreadProcessId(fg, std::ptr::null_mut());
-            let me = GetCurrentThreadId();
-            let attached = fg_thread != 0 && fg_thread != me && AttachThreadInput(me, fg_thread, 1) != 0;
-            BringWindowToTop(h);
-            let ok = SetForegroundWindow(h) != 0;
-            SetFocus(h);
-            if attached {
-                AttachThreadInput(me, fg_thread, 0);
+            // Pas de rattachement à la file d'entrée d'une autre appli (AttachThreadInput) : ça pouvait
+            // bloquer la souris et le clavier de tout Windows. Si Windows refuse le premier plan,
+            // on passe par la bascule de fenêtre du système (comme Alt+Tab).
+            let mut ok = SetForegroundWindow(h) != 0;
+            if !ok {
+                SwitchToThisWindow(h, 1);
+                ok = GetForegroundWindow() == h;
             }
+            BringWindowToTop(h);
             ok
         }
     }

@@ -3,6 +3,7 @@ import type { Session } from "@supabase/supabase-js";
 import { frError, guildConfigured, myMember, pushCharacter, sb, type Member } from "./guild";
 import type { AllData } from "./guides";
 import { progressStore } from "./progress";
+import { cloudSave } from "./cloudSave";
 
 export type GuildState = {
   status: "off" | "loading" | "out" | "in";
@@ -33,6 +34,8 @@ let timer: ReturnType<typeof setTimeout> | undefined;
 let started = false;
 
 async function loadMe(session: Session | null) {
+  // Sauvegarde en ligne : dès qu'on est connecté (même en attente de validation).
+  cloudSave.onSession(session);
   if (!session) return set({ status: "out", session: null, me: null });
   try {
     const me = await myMember(session.user.id);

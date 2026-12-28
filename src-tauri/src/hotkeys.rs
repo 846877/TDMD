@@ -153,9 +153,8 @@ pub fn set_hotkeys(app: AppHandle, config: Config, current: String) -> Vec<Strin
     }
     let has_mouse = !mouse.is_empty();
     *MOUSE.lock().unwrap() = mouse;
-    if has_mouse {
-        mouse_hook::start();
-    }
+    // Le crochet souris n'est posé que s'il y a au moins un raccourci souris, et retiré sinon.
+    if has_mouse { mouse_hook::start() } else { mouse_hook::stop() }
     follow::start();
     failed
 }
@@ -165,6 +164,7 @@ pub fn set_hotkeys(app: AppHandle, config: Config, current: String) -> Vec<Strin
 pub fn pause_hotkeys(app: AppHandle) {
     let _ = app.global_shortcut().unregister_all();
     MOUSE.lock().unwrap().clear();
+    mouse_hook::stop();
 }
 
 /// Perso affiché dans TDMD (pour « suivant / précédent »).
@@ -175,30 +175,33 @@ pub fn set_current_perso(pid: String) {
 
 // ---------- Roue de sélection ----------
 
+const WHEEL_SIZE: f64 = 300.0;
+
+/// Crée la roue (cachée) au lancement : créer une fenêtre au moment d'un raccourci peut bloquer l'appli sous Windows.
+pub fn create_wheel(app: &AppHandle) {
+    if app.get_webview_window("wheel").is_some() {
+        return;
+    }
+    let _ = WebviewWindowBuilder::new(app, "wheel", WebviewUrl::App("index.html#wheel".into()))
+        .title("TDMD")
+        .inner_size(WHEEL_SIZE, WHEEL_SIZE)
+        .decorations(false)
+        .transparent(true)
+        .shadow(false)
+        .always_on_top(true)
+        .skip_taskbar(true)
+        .resizable(false)
+        .visible(false)
+        .focused(false)
+        .build();
+}
+
 fn open_wheel(app: &AppHandle) {
-    const SIZE: f64 = 300.0;
-    let win = match app.get_webview_window("wheel") {
-        Some(w) => w,
-        None => match WebviewWindowBuilder::new(app, "wheel", WebviewUrl::App("index.html#wheel".into()))
-            .title("TDMD")
-            .inner_size(SIZE, SIZE)
-            .decorations(false)
-            .transparent(true)
-            .shadow(false)
-            .always_on_top(true)
-            .skip_taskbar(true)
-            .resizable(false)
-            .visible(false)
-            .build()
-        {
-            Ok(w) => w,
-            Err(_) => return,
-        },
-    };
+    let Some(win) = app.get_webview_window("wheel") else { return };
     // Centrée sur le curseur de la souris.
     if let Some((x, y)) = cursor_pos() {
         let scale = win.scale_factor().unwrap_or(1.0);
-        let half = (SIZE * scale / 2.0) as i32;
+        let half = (WHEEL_SIZE * scale / 2.0) as i32;
         let _ = win.set_position(tauri::PhysicalPosition::new(x - half, y - half));
     }
     let _ = win.emit("tdmd-wheel-open", ());
@@ -279,44 +282,59 @@ mod follow {
 
 #[cfg(windows)]
 mod mouse_hook {
+    //! Crochet souris : il ne fait que repérer le bouton et passe la main à un autre fil d'exécution.
+    //! Il ne doit jamais attendre quoi que ce soit, sinon toute la souris de Windows ralentit ou se bloque.
     use super::*;
-    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::atomic::{AtomicU32, Ordering};
+    use std::sync::mpsc::{Sender, channel};
     use windows_sys::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
+    use windows_sys::Win32::System::Threading::GetCurrentThreadId;
     use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_CONTROL, VK_MENU, VK_SHIFT};
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        CallNextHookEx, DispatchMessageW, GetMessageW, MSG, MSLLHOOKSTRUCT, SetWindowsHookExW, TranslateMessage, WH_MOUSE_LL,
-        WM_MBUTTONDOWN, WM_MBUTTONUP, WM_XBUTTONDOWN, WM_XBUTTONUP,
+        CallNextHookEx, GetMessageW, MSG, MSLLHOOKSTRUCT, PostThreadMessageW, SetWindowsHookExW, UnhookWindowsHookEx,
+        WH_MOUSE_LL, WM_MBUTTONDOWN, WM_MBUTTONUP, WM_QUIT, WM_XBUTTONDOWN, WM_XBUTTONUP,
     };
 
-    static STARTED: AtomicBool = AtomicBool::new(false);
+    /// Fil du crochet (0 : pas de crochet posé).
+    static THREAD: AtomicU32 = AtomicU32::new(0);
+    static WORK: Mutex<Option<Sender<Action>>> = Mutex::new(None);
 
     fn down(vk: u16) -> bool {
         unsafe { (GetAsyncKeyState(vk as i32) as u16 & 0x8000) != 0 }
     }
 
     fn matching(btn: MouseBtn) -> Option<Action> {
+        // try_lock : si la liste est en cours de mise à jour, on laisse passer le clic plutôt que d'attendre.
+        let list = MOUSE.try_lock().ok()?;
+        if !list.iter().any(|x| x.0 == btn) {
+            return None;
+        }
         let (c, a, s) = (down(VK_CONTROL), down(VK_MENU), down(VK_SHIFT));
-        MOUSE.lock().unwrap().iter().find(|(b, bc, ba, bs, _)| *b == btn && *bc == c && *ba == a && *bs == s).map(|x| x.4.clone())
+        list.iter().find(|(b, bc, ba, bs, _)| *b == btn && *bc == c && *ba == a && *bs == s).map(|x| x.4.clone())
     }
 
     unsafe extern "system" fn proc(code: i32, w: WPARAM, l: LPARAM) -> LRESULT {
         unsafe {
             if code >= 0 {
                 let msg = w as u32;
-                let info = &*(l as *const MSLLHOOKSTRUCT);
                 let btn = match msg {
                     WM_MBUTTONDOWN | WM_MBUTTONUP => Some(MouseBtn::Middle),
-                    WM_XBUTTONDOWN | WM_XBUTTONUP => Some(if (info.mouseData >> 16) & 0xFFFF == 1 { MouseBtn::X1 } else { MouseBtn::X2 }),
+                    WM_XBUTTONDOWN | WM_XBUTTONUP => {
+                        let info = &*(l as *const MSLLHOOKSTRUCT);
+                        Some(if (info.mouseData >> 16) & 0xFFFF == 1 { MouseBtn::X1 } else { MouseBtn::X2 })
+                    }
                     _ => None,
                 };
                 if let Some(b) = btn {
                     if let Some(action) = matching(b) {
-                        // Le bouton sert de raccourci : on l'agit à l'appui, et on ne le transmet pas.
                         if msg == WM_MBUTTONDOWN || msg == WM_XBUTTONDOWN {
-                            if let Some(app) = APP.get() {
-                                run(app, &action);
+                            if let Ok(g) = WORK.try_lock() {
+                                if let Some(tx) = g.as_ref() {
+                                    let _ = tx.send(action);
+                                }
                             }
                         }
+                        // Le bouton sert de raccourci : on ne le transmet pas.
                         return 1;
                     }
                 }
@@ -326,25 +344,51 @@ mod mouse_hook {
     }
 
     pub fn start() {
-        if STARTED.swap(true, Ordering::SeqCst) {
+        if THREAD.load(Ordering::SeqCst) != 0 {
             return;
         }
-        std::thread::spawn(|| unsafe {
-            let hook = SetWindowsHookExW(WH_MOUSE_LL, Some(proc), std::ptr::null_mut(), 0);
-            if hook.is_null() {
-                STARTED.store(false, Ordering::SeqCst);
-                return;
-            }
-            let mut msg: MSG = std::mem::zeroed();
-            while GetMessageW(&mut msg, std::ptr::null_mut(), 0, 0) > 0 {
-                TranslateMessage(&msg);
-                DispatchMessageW(&msg);
+        // Fil de travail : c'est lui qui change de fenêtre, en dehors du crochet.
+        let (tx, rx) = channel::<Action>();
+        *WORK.lock().unwrap() = Some(tx);
+        std::thread::spawn(move || {
+            while let Ok(a) = rx.recv() {
+                if let Some(app) = APP.get() {
+                    run(app, &a);
+                }
             }
         });
+        let (ready_tx, ready_rx) = channel::<u32>();
+        std::thread::spawn(move || unsafe {
+            let hook = SetWindowsHookExW(WH_MOUSE_LL, Some(proc), std::ptr::null_mut(), 0);
+            if hook.is_null() {
+                let _ = ready_tx.send(0);
+                return;
+            }
+            let _ = ready_tx.send(GetCurrentThreadId());
+            let mut msg: MSG = std::mem::zeroed();
+            while GetMessageW(&mut msg, std::ptr::null_mut(), 0, 0) > 0 {}
+            UnhookWindowsHookEx(hook);
+        });
+        // On attend que le crochet soit posé (quelques millisecondes) pour pouvoir le retirer proprement ensuite.
+        let id = ready_rx.recv_timeout(Duration::from_secs(2)).unwrap_or(0);
+        THREAD.store(id, Ordering::SeqCst);
+    }
+
+    /// Retire le crochet (plus aucun raccourci souris).
+    pub fn stop() {
+        let t = THREAD.swap(0, Ordering::SeqCst);
+        if t != 0 {
+            unsafe {
+                PostThreadMessageW(t, WM_QUIT, 0, 0);
+            }
+        }
+        // Fermer le canal arrête le fil de travail.
+        *WORK.lock().unwrap() = None;
     }
 }
 
 #[cfg(not(windows))]
 mod mouse_hook {
     pub fn start() {}
+    pub fn stop() {}
 }

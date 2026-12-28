@@ -29,6 +29,10 @@ pub fn run() {
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         // La fenêtre principale fermée, on quitte tout (la roue des persos reste sinon cachée en arrière-plan).
+        .setup(|app| {
+            hotkeys::create_wheel(app.handle());
+            Ok(())
+        })
         .on_window_event(|window, event| {
             if window.label() == "main" && matches!(event, tauri::WindowEvent::Destroyed) {
                 window.app_handle().exit(0);

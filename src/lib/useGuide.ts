@@ -41,7 +41,7 @@ export function useGuide(data: AllData, guideId: string | null) {
   const profile = useSyncExternalStore(progressStore.subscribe, () => progressStore.profile());
   const active = profile.active.find((a) => a.id === guideId);
   const team = progressStore.teamMembers();
-  const teamSig = team.map((p) => `${p.id}:${p.history.length}`).join("|");
+  const teamSig = team.map((p) => `${p.id}:${p.rev ?? p.history.length}`).join("|");
   const reader = team.length ? teamReader(team, data) : progressStore.reader();
 
   // Recalculé à chaque validation, à partir de l'état réel des quêtes.

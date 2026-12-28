@@ -22,6 +22,29 @@ export function ProfileMenu({ onMulti }: { onMulti?: () => void }) {
     return () => window.removeEventListener("mousedown", close);
   }, [open]);
 
+  const [saveMsg, setSaveMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const exportSave = () => {
+    const blob = new Blob([JSON.stringify(progressStore.snapshot())], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `TDMD-sauvegarde-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    setSaveMsg({ ok: true, text: "Fichier enregistré (dossier Téléchargements). Importe-le sur l'autre PC." });
+  };
+  const importSave = async (f: File) => {
+    try {
+      const snap = JSON.parse(await f.text());
+      if (snap?.app !== "TDMD") throw new Error("ce n'est pas une sauvegarde TDMD");
+      // Fusion : rien n'est perdu, une quête faite d'un côté ou de l'autre reste faite.
+      progressStore.applySnapshot(snap, "merge");
+      setSaveMsg({ ok: true, text: `Sauvegarde importée : ${Object.keys(snap.profiles).length} perso(s).` });
+    } catch (e) {
+      setSaveMsg({ ok: false, text: `Import impossible : ${e instanceof Error ? e.message : String(e)}` });
+    }
+  };
   const profiles = progressStore.profiles();
   const count = (id: string) =>
     Object.entries(profiles.find((p) => p.id === id)?.progress ?? {}).filter(([k, v]) => k.startsWith("quest:") && v.done).length;
@@ -67,6 +90,16 @@ export function ProfileMenu({ onMulti }: { onMulti?: () => void }) {
           </form>
           <small className="muted">Chaque personnage a sa propre progression.</small>
           {onMulti && <button className="ghost own-it" onClick={() => { setOpen(false); onMulti(); }}>⚙ Multi-compte : équipe, raccourcis, comparaison</button>}
+          <span className="label">Sauvegarde (changer de PC)</span>
+          <div className="pm-row pm-save">
+            <button className="ghost" onClick={exportSave} title="Enregistre un fichier avec tous tes persos et leur progression">Exporter</button>
+            <label className="ghost pm-import" title="Charge un fichier exporté depuis un autre PC">
+              Importer
+              <input type="file" accept=".json,application/json" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void importSave(f); }} />
+            </label>
+          </div>
+          {saveMsg && <small className={saveMsg.ok ? "pm-ok" : "pm-ko"}>{saveMsg.text}</small>}
+          <small className="muted">Le plus simple : connecte-toi dans l'onglet Guilde, ta progression suit ton compte sur tous tes PC.</small>
         </div>
       )}
     </div>

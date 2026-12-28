@@ -34,6 +34,8 @@ export type Profile = {
   progress: Record<string, { step: number; done: boolean }>;
   history: ProgressEvent[];
   active: ActiveGuide[];
+  /** Compteur de changements (sert à savoir qu'un perso a bougé sans tout comparer). */
+  rev?: number;
 };
 
 type Store = {
@@ -44,6 +46,15 @@ type Store = {
   teamOn?: boolean;
 };
 export type Change = { key: string; step: number; done: boolean };
+export type Snapshot = {
+  app: "TDMD";
+  v: 1;
+  at: string;
+  current: string;
+  team?: string[];
+  teamOn?: boolean;
+  profiles: Record<string, { id: string; name: string; progress: Profile["progress"]; active: ActiveGuide[] }>;
+};
 
 const NOT_STARTED = Object.freeze({ step: 0, done: false });
 const KEY = "guide-dofus:store:v1";
@@ -53,7 +64,10 @@ function load(): Store {
     const s = JSON.parse(localStorage.getItem(KEY) ?? "") as Store;
     if (s?.profiles && s.current) {
       // Anciennes sauvegardes : on complète les champs ajoutés depuis.
-      for (const p of Object.values(s.profiles)) p.active ??= [];
+      for (const p of Object.values(s.profiles)) {
+        p.active ??= [];
+        p.history = (p.history ?? []).slice(-300);
+      }
       return s;
     }
   } catch {
@@ -105,7 +119,9 @@ function withValue(p: Profile, key: string, step: number, done: boolean): Profil
   return {
     ...p,
     progress: { ...p.progress, [key]: { step, done } },
-    history: [...p.history, { key, step, done, at: new Date().toISOString() }],
+    // Historique limité aux derniers changements : sinon la sauvegarde grossit sans fin et l'appli ralentit.
+    history: [...p.history.slice(-299), { key, step, done, at: new Date().toISOString() }],
+    rev: (p.rev ?? 0) + 1,
   };
 }
 
@@ -117,6 +133,51 @@ export const progressStore = {
   profile(): Profile {
     return store.profiles[store.current];
   },
+  /** Sauvegarde complète (tous les persos), sans l'historique : pour l'export et la sauvegarde en ligne. */
+  snapshot(): Snapshot {
+    const profiles: Snapshot["profiles"] = {};
+    for (const p of Object.values(store.profiles)) {
+      profiles[p.id] = { id: p.id, name: p.name, progress: p.progress, active: p.active.map((a) => ({ ...a, undo: [] })) };
+    }
+    return { app: "TDMD", v: 1, at: new Date().toISOString(), current: store.current, team: store.team, teamOn: store.teamOn, profiles };
+  },
+  /**
+   * Charge une sauvegarde. « replace » : elle remplace tout. « merge » : on garde le meilleur des deux
+   * (une quête faite d'un côté est faite), les persos des deux côtés sont conservés.
+   */
+  applySnapshot(snap: Snapshot, mode: "merge" | "replace") {
+    if (!snap || typeof snap !== "object" || !snap.profiles || !Object.keys(snap.profiles).length) throw new Error("Sauvegarde vide ou illisible");
+    const profiles: Record<string, Profile> = {};
+    const fromSnap = (r: Snapshot["profiles"][string]): Profile => ({
+      id: r.id, name: String(r.name ?? "Personnage").slice(0, 40), progress: r.progress ?? {}, history: [], active: (r.active ?? []).map((a) => ({ ...a, undo: [] })),
+    });
+    if (mode === "replace") {
+      for (const r of Object.values(snap.profiles)) {
+        const local = store.profiles[r.id];
+        profiles[r.id] = { ...fromSnap(r), history: local?.history ?? [], rev: (local?.rev ?? 0) + 1 };
+      }
+    } else {
+      for (const p of Object.values(store.profiles)) profiles[p.id] = p;
+      for (const r of Object.values(snap.profiles)) {
+        const local = profiles[r.id];
+        if (!local) { profiles[r.id] = fromSnap(r); continue; }
+        const progress = { ...local.progress };
+        for (const [k, v] of Object.entries(r.progress ?? {})) {
+          const l = progress[k];
+          if (!l || (v.done && !l.done) || (v.done === l.done && v.step > l.step)) progress[k] = v;
+        }
+        const active = [...local.active, ...(r.active ?? []).filter((a) => !local.active.some((x) => x.id === a.id)).map((a) => ({ ...a, undo: [] }))];
+        profiles[r.id] = { ...local, progress, active, rev: (local.rev ?? 0) + 1 };
+      }
+      // Le perso vide créé au premier lancement sur ce PC n'a plus de raison d'être.
+      for (const p of Object.values(profiles)) {
+        if (!snap.profiles[p.id] && !Object.keys(p.progress).length && !p.active.length && Object.keys(profiles).length > 1) delete profiles[p.id];
+      }
+    }
+    const current = profiles[store.current] ? store.current : profiles[snap.current] ? snap.current : Object.keys(profiles)[0];
+    commit({ ...store, current, profiles, team: snap.team ?? store.team, teamOn: snap.teamOn ?? store.teamOn });
+  },
+
   /** Relit la sauvegarde (fenêtre secondaire, ex. la roue des persos). */
   reload() {
     store = load();
