@@ -4,20 +4,21 @@ mod hotkeys;
 mod winfocus;
 
 /// Multi-compte : fenêtres Dofus ouvertes (titre + exécutable).
+// async : la commande tourne hors du fil principal de l'appli (qui reçoit aussi les raccourcis clavier).
 #[tauri::command]
-fn list_game_windows() -> Vec<winfocus::GameWindow> {
+async fn list_game_windows() -> Vec<winfocus::GameWindow> {
     winfocus::list_game_windows()
 }
 
 /// Multi-compte : passe au premier plan la fenêtre Dofus du perso (titre « Pseudo - Classe - … »).
 #[tauri::command]
-fn focus_game_window(name: String) -> bool {
+async fn focus_game_window(name: String) -> bool {
     winfocus::focus_game_window(&name)
 }
 
 /// Multi-compte : passe au premier plan une fenêtre précise (choisie dans la liste détectée).
 #[tauri::command]
-fn focus_game_window_id(id: i64) -> bool {
+async fn focus_game_window_id(id: i64) -> bool {
     winfocus::focus_game_window_id(id)
 }
 

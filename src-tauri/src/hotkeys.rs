@@ -89,6 +89,22 @@ fn cycle(app: &AppHandle, dir: i32) {
     fire(app, &pid);
 }
 
+/// Un seul fil de travail pour les raccourcis clavier : les appuis sont traités dans l'ordre, sans bloquer l'appli.
+fn queue(app: &AppHandle, a: Action) {
+    static TX: OnceLock<Mutex<std::sync::mpsc::Sender<Action>>> = OnceLock::new();
+    let tx = TX.get_or_init(|| {
+        let (tx, rx) = std::sync::mpsc::channel::<Action>();
+        let app = app.clone();
+        std::thread::spawn(move || {
+            while let Ok(a) = rx.recv() {
+                run(&app, &a);
+            }
+        });
+        Mutex::new(tx)
+    });
+    let _ = tx.lock().unwrap().send(a);
+}
+
 fn run(app: &AppHandle, a: &Action) {
     match a {
         Action::Perso(pid) => fire(app, pid),
@@ -147,7 +163,8 @@ pub fn set_hotkeys(app: AppHandle, config: Config, current: String) -> Vec<Strin
         }
         let res = gs.on_shortcut(combo.as_str(), move |app, _s, ev| {
             if ev.state == ShortcutState::Pressed {
-                run(app, &action);
+                // Hors du fil principal : il ne doit jamais attendre (sinon les appuis suivants traînent).
+                queue(app, action.clone());
             }
         });
         if res.is_err() {

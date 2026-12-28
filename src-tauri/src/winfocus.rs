@@ -22,7 +22,7 @@ mod imp {
     };
     use windows_sys::Win32::UI::Input::KeyboardAndMouse::{INPUT, INPUT_0, INPUT_MOUSE, MOUSEEVENTF_MOVE, MOUSEINPUT, SendInput};
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        BringWindowToTop, EnumWindows, GetForegroundWindow, GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId,
+        BringWindowToTop, EnumWindows, GetForegroundWindow, InternalGetWindowText, GetWindowThreadProcessId,
         IsIconic, IsWindowVisible, SW_RESTORE, SetForegroundWindow, ShowWindow, SwitchToThisWindow,
     };
 
@@ -39,24 +39,41 @@ mod imp {
     }
 
     fn title_of(h: HWND) -> String {
+        // InternalGetWindowText lit le titre gardé par Windows sans rien demander à la fenêtre.
+        // GetWindowText, lui, attend la réponse du jeu : avec plusieurs clients Dofus occupés (chargement,
+        // PC portable), chaque lecture pouvait prendre du temps et le changement de perso traînait.
         unsafe {
-            let n = GetWindowTextLengthW(h);
-            if n <= 0 {
-                return String::new();
-            }
-            let mut buf = vec![0u16; n as usize + 1];
-            let got = GetWindowTextW(h, buf.as_mut_ptr(), buf.len() as i32);
+            let mut buf = [0u16; 512];
+            let got = InternalGetWindowText(h, buf.as_mut_ptr(), buf.len() as i32);
             String::from_utf16_lossy(&buf[..got.max(0) as usize])
         }
     }
 
+    /// Nom de l'exécutable, gardé en mémoire par processus (évite d'ouvrir chaque processus à chaque fois).
     fn exe_of(h: HWND) -> String {
+        use std::collections::HashMap;
+        use std::sync::Mutex;
+        static CACHE: Mutex<Option<HashMap<u32, String>>> = Mutex::new(None);
+        let mut pid = 0u32;
+        unsafe { GetWindowThreadProcessId(h, &mut pid) };
+        if pid == 0 {
+            return String::new();
+        }
+        if let Some(e) = CACHE.lock().unwrap().get_or_insert_with(HashMap::new).get(&pid) {
+            return e.clone();
+        }
+        let e = exe_of_pid(pid);
+        let mut c = CACHE.lock().unwrap();
+        let m = c.get_or_insert_with(HashMap::new);
+        if m.len() > 500 {
+            m.clear();
+        }
+        m.insert(pid, e.clone());
+        e
+    }
+
+    fn exe_of_pid(pid: u32) -> String {
         unsafe {
-            let mut pid = 0u32;
-            GetWindowThreadProcessId(h, &mut pid);
-            if pid == 0 {
-                return String::new();
-            }
             let proc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
             if proc.is_null() {
                 return String::new();
@@ -182,6 +199,14 @@ mod imp {
             }
             if !ok {
                 SwitchToThisWindow(h, 1);
+                // La bascule se fait parfois un instant après : on vérifie quelques fois (au plus ~100 ms).
+                for _ in 0..4 {
+                    if GetForegroundWindow() == h {
+                        break;
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(25));
+                    SetForegroundWindow(h);
+                }
                 ok = GetForegroundWindow() == h;
             }
             BringWindowToTop(h);
