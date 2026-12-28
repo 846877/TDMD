@@ -285,7 +285,7 @@ mod mouse_hook {
     //! Crochet souris : il ne fait que repérer le bouton et passe la main à un autre fil d'exécution.
     //! Il ne doit jamais attendre quoi que ce soit, sinon toute la souris de Windows ralentit ou se bloque.
     use super::*;
-    use std::sync::atomic::{AtomicU32, Ordering};
+    use std::sync::atomic::{AtomicU32, AtomicU8, Ordering};
     use std::sync::mpsc::{Sender, channel};
     use windows_sys::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
     use windows_sys::Win32::System::Threading::GetCurrentThreadId;
@@ -297,6 +297,8 @@ mod mouse_hook {
 
     /// Fil du crochet (0 : pas de crochet posé).
     static THREAD: AtomicU32 = AtomicU32::new(0);
+    /// Boutons dont on a gardé l'appui (bit = MouseBtn) : seul leur relâchement est gardé aussi.
+    static SWALLOWED: AtomicU8 = AtomicU8::new(0);
     static WORK: Mutex<Option<Sender<Action>>> = Mutex::new(None);
 
     fn down(vk: u16) -> bool {
@@ -326,17 +328,25 @@ mod mouse_hook {
                     _ => None,
                 };
                 if let Some(b) = btn {
-                    if let Some(action) = matching(b) {
-                        if msg == WM_MBUTTONDOWN || msg == WM_XBUTTONDOWN {
+                    let bit = 1u8 << (b as u8);
+                    if msg == WM_MBUTTONDOWN || msg == WM_XBUTTONDOWN {
+                        if let Some(action) = matching(b) {
                             if let Ok(g) = WORK.try_lock() {
                                 if let Some(tx) = g.as_ref() {
                                     let _ = tx.send(action);
                                 }
                             }
+                            // Le bouton sert de raccourci : on ne le transmet pas, et on retient qu'il faudra aussi garder son relâchement.
+                            SWALLOWED.fetch_or(bit, Ordering::SeqCst);
+                            return 1;
                         }
-                        // Le bouton sert de raccourci : on ne le transmet pas.
+                    } else if SWALLOWED.fetch_and(!bit, Ordering::SeqCst) & bit != 0 {
+                        // Relâchement d'un appui qu'on a gardé.
                         return 1;
                     }
+                    // Sinon le relâchement passe TOUJOURS : une fenêtre qui a reçu l'appui (par exemple TDMD pendant
+                    // qu'on enregistre le raccourci) doit recevoir le relâchement, sinon elle garde la souris
+                    // et plus rien n'est cliquable dans Windows.
                 }
             }
             CallNextHookEx(std::ptr::null_mut(), code, w, l)

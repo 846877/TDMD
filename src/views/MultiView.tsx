@@ -31,7 +31,12 @@ function HotkeyInput({ value, onChange }: { value?: string; onChange: (v: string
       e.preventDefault();
       e.stopPropagation();
       onChange(c);
-      setRec(false);
+      // On ne réactive les raccourcis qu'une fois le bouton relâché : sinon le relâchement serait
+      // intercepté et la fenêtre garderait la souris (plus rien de cliquable dans Windows).
+      let done = false;
+      const finish = () => { if (done) return; done = true; window.removeEventListener("mouseup", finish, true); setRec(false); };
+      window.addEventListener("mouseup", finish, true);
+      setTimeout(finish, 1500);
     };
     const block = (e: MouseEvent) => { if (e.button === 1 || e.button === 3 || e.button === 4) e.preventDefault(); };
     window.addEventListener("keydown", key, true);
