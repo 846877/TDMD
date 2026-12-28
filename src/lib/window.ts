@@ -42,7 +42,12 @@ export async function applyWindowMode(mode: "normal" | "mini", from?: "normal" |
 
   let g = saved()[mode];
   if (g && !(await onScreen(g))) g = undefined;
-  const size = g ? { w: g.w, h: g.h } : DEFAULT_SIZE[mode];
+  const size = g ? { w: g.w, h: g.h } : { ...DEFAULT_SIZE[mode] };
+  // Le grand mode revient toujours au moins à sa taille par défaut.
+  if (mode === "normal") {
+    size.w = Math.max(size.w, DEFAULT_SIZE.normal.w);
+    size.h = Math.max(size.h, DEFAULT_SIZE.normal.h);
+  }
   await win.setDecorations(mode === "normal");
   await win.setSize(new LogicalSize(size.w, size.h));
 

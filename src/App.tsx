@@ -91,15 +91,18 @@ export default function App() {
   }, []);
 
   // Mode mini : on applique la taille et la position de la fenêtre au démarrage et à chaque bascule.
-  const mode = ui.mini ? "mini" : "normal";
+  const mode: "normal" | "mini" = ui.mini ? "mini" : "normal";
   useEffect(() => {
     document.documentElement.classList.toggle("is-mini", !!ui.mini);
   }, [ui.mini]);
+  // Mode courant lu au moment de mémoriser (sinon la taille du mode mini était enregistrée comme celle du grand mode).
+  const modeRef = useRef<"normal" | "mini">(mode);
+  modeRef.current = mode;
   useEffect(() => {
     applyWindowMode(mode).catch(() => {});
     // Garde la position de la fenêtre à jour (si on la déplace) et à la fermeture.
-    const t = setInterval(() => rememberWindow(mode), 5000);
-    const save = () => rememberWindow(mode);
+    const t = setInterval(() => rememberWindow(modeRef.current), 5000);
+    const save = () => rememberWindow(modeRef.current);
     window.addEventListener("beforeunload", save);
     return () => {
       clearInterval(t);
@@ -109,6 +112,7 @@ export default function App() {
   }, []);
   const toggleMini = async () => {
     const next = ui.mini ? "normal" : "mini";
+    modeRef.current = next; // plus de mémorisation sous l'ancien mode pendant la bascule
     await applyWindowMode(next, mode).catch(() => {});
     setUi({ ...ui, mini: !ui.mini, overview: null, tab: ui.mini ? ui.tab : "current" });
   };

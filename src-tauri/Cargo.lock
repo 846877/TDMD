@@ -1380,7 +1380,7 @@ dependencies = [
 
 [[package]]
 name = "guide-dofus"
-version = "1.2.26"
+version = "1.2.27"
 dependencies = [
  "serde",
  "serde_json",
