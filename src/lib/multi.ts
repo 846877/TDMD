@@ -143,12 +143,18 @@ async function ensureListener() {
   if (listening) return;
   listening = true;
   const { listen } = await import("@tauri-apps/api/event");
-  await listen<{ pid: string; ok: boolean; focused: boolean; follow?: boolean }>("tdmd-hotkey", (e) => {
-    const { pid, ok, focused, follow } = e.payload;
+  await listen<{ pid: string; ok: boolean; found?: boolean; focused: boolean; follow?: boolean }>("tdmd-hotkey", (e) => {
+    const { pid, ok, found, focused, follow } = e.payload;
     progressStore.switchProfile(pid);
     if (follow) return; // changement de fenêtre à la main : on suit sans message
     const name = progressStore.profiles().find((p) => p.id === pid)?.name ?? "";
-    notify(!focused ? `Perso affiché : ${name}` : ok ? `${name} : fenêtre Dofus au premier plan` : `${name} : fenêtre « ${windowNameOf(pid)} » introuvable`, ok);
+    notify(
+      !focused ? `Perso affiché : ${name}`
+        : ok ? `${name} : fenêtre Dofus au premier plan`
+        : found ? `${name} : Windows a refusé de passer la fenêtre devant (clique une fois dans le jeu puis réessaie)`
+        : `${name} : fenêtre « ${windowNameOf(pid)} » introuvable`,
+      ok,
+    );
   });
   // Le perso affiché change aussi au clic : l'appli doit le savoir pour « suivant / précédent ».
   let last = progressStore.profile().id;

@@ -18,6 +18,7 @@ mod imp {
     use windows_sys::Win32::System::Threading::{
         GetCurrentProcessId, OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
     };
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{INPUT, INPUT_0, INPUT_MOUSE, MOUSEEVENTF_MOVE, MOUSEINPUT, SendInput};
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         BringWindowToTop, EnumWindows, GetForegroundWindow, GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId,
         IsIconic, IsWindowVisible, SW_RESTORE, SetForegroundWindow, ShowWindow, SwitchToThisWindow,
@@ -155,6 +156,17 @@ mod imp {
             // on passe par la bascule de fenêtre du système (comme Alt+Tab).
             let mut ok = SetForegroundWindow(h) != 0;
             if !ok {
+                // Windows ne laisse passer une fenêtre devant qu'à l'appli qui a reçu la dernière action de
+                // l'utilisateur. Un bouton de souris intercepté ne compte pas : on signale donc un mouvement
+                // de souris nul (le curseur ne bouge pas, rien n'est envoyé au jeu), puis on réessaie.
+                let nudge = INPUT {
+                    r#type: INPUT_MOUSE,
+                    Anonymous: INPUT_0 { mi: MOUSEINPUT { dx: 0, dy: 0, mouseData: 0, dwFlags: MOUSEEVENTF_MOVE, time: 0, dwExtraInfo: 0 } },
+                };
+                SendInput(1, &nudge, std::mem::size_of::<INPUT>() as i32);
+                ok = SetForegroundWindow(h) != 0;
+            }
+            if !ok {
                 SwitchToThisWindow(h, 1);
                 ok = GetForegroundWindow() == h;
             }
@@ -186,6 +198,11 @@ mod imp {
 
 pub fn list_game_windows() -> Vec<GameWindow> {
     imp::list()
+}
+/// Une fenêtre du jeu porte-t-elle ce pseudo ? (pour distinguer « introuvable » de « Windows a refusé »)
+pub fn game_window_exists(name: &str) -> bool {
+    let n = name.trim().to_lowercase();
+    !n.is_empty() && imp::list().iter().any(|w| w.pseudo.to_lowercase() == n || w.title.to_lowercase().contains(&n))
 }
 pub fn focus_game_window(name: &str) -> bool {
     imp::focus(name)

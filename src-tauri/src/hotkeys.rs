@@ -34,6 +34,8 @@ pub struct Config {
 struct Fired {
     pid: String,
     ok: bool,
+    /// La fenêtre existe (si ok est faux : Windows a refusé de la passer devant).
+    found: bool,
     focused: bool,
     /// Vrai quand c'est le suivi de la fenêtre active (pas de message à afficher).
     follow: bool,
@@ -69,8 +71,9 @@ fn fire(app: &AppHandle, pid: &str) {
     let Some(p) = cfg.persos.iter().find(|p| p.pid == pid) else { return };
     let focused = cfg.focus && !p.window.trim().is_empty();
     let ok = if focused { crate::winfocus::focus_game_window(&p.window) } else { true };
+    let found = ok || !focused || crate::winfocus::game_window_exists(&p.window);
     *CURRENT.lock().unwrap() = pid.to_string();
-    let _ = app.emit("tdmd-hotkey", Fired { pid: pid.to_string(), ok, focused, follow: false });
+    let _ = app.emit("tdmd-hotkey", Fired { pid: pid.to_string(), ok, found, focused, follow: false });
 }
 
 fn cycle(app: &AppHandle, dir: i32) {
@@ -271,7 +274,7 @@ mod follow {
                 *cur = p.pid.clone();
                 drop(cur);
                 if let Some(app) = APP.get() {
-                    let _ = app.emit("tdmd-hotkey", Fired { pid: p.pid.clone(), ok: true, focused: false, follow: true });
+                    let _ = app.emit("tdmd-hotkey", Fired { pid: p.pid.clone(), ok: true, found: true, focused: false, follow: true });
                 }
             }
         });
