@@ -2,6 +2,9 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { IconBack, IconCheck, IconNext } from "../components/Icons";
 import { DofusImage } from "../components/TargetIcon";
 import type { AllData } from "../lib/guides";
+import { breedIdFromName } from "../lib/multi";
+import { BreedIcon } from "../components/MultiBits";
+import { BREEDS } from "../lib/route";
 import { applyHotkeys, comboFromEvent, comboFromMouse, focusWindow, pauseHotkeys, hotkeyErrors, listGameWindows, multiStore, prettyCombo, switchTo, windowNameOf, type GameWin } from "../lib/multi";
 import { progressStore, readerOf } from "../lib/progress";
 import { collect, targetProgress, type RouteTarget } from "../lib/route";
@@ -89,6 +92,8 @@ export function MultiView({ data, onBack, overview }: { data: AllData; onBack: (
     progressStore.addProfile(w.pseudo);
     const pid = progressStore.profile().id;
     multiStore.set({ windowName: { ...multiStore.get().windowName, [pid]: w.pseudo } });
+    const breed = breedIdFromName(w.breed);
+    if (breed) progressStore.setBreedFor(pid, breed);
     progressStore.switchProfile(cur);
   };
   const [tested, setTested] = useState<Record<string, boolean>>({});
@@ -157,7 +162,8 @@ export function MultiView({ data, onBack, overview }: { data: AllData; onBack: (
           <label key={p.id} className={`check-row ${team.ids.includes(p.id) ? "is-on" : ""}`}>
             <input type="checkbox" checked={team.ids.includes(p.id)} onChange={() => toggleTeam(p.id)} />
             <span className="box"><IconCheck size={12} /></span>
-            <span className="item-body"><strong>{p.name}</strong><small>{p.progress["breed"]?.step ? "classe choisie" : "classe à choisir (menu du perso)"}</small></span>
+            <BreedIcon pid={p.id} size={22} />
+            <span className="item-body"><strong>{p.name}</strong><small>{p.progress["breed"]?.step ? BREEDS.find(([b]) => b === p.progress["breed"].step)?.[1] ?? "classe choisie" : "classe détectée à l'ouverture de sa fenêtre (ou menu du perso)"}</small></span>
           </label>
         ))}
       </div>
@@ -176,7 +182,7 @@ export function MultiView({ data, onBack, overview }: { data: AllData; onBack: (
       <div className="list">
         {profiles.map((p) => (
           <div key={p.id} className="hk-row">
-            <strong>{p.name}</strong>
+            <strong className="hk-name"><BreedIcon pid={p.id} size={16} /> {p.name}</strong>
             <HotkeyInput value={multi.hotkeys[p.id]} onChange={(v) => {
               const hotkeys = { ...multi.hotkeys };
               if (v) hotkeys[p.id] = v; else delete hotkeys[p.id];
@@ -227,7 +233,7 @@ export function MultiView({ data, onBack, overview }: { data: AllData; onBack: (
           return (
             <div key={w.id} className="hk-row win-row">
               <span className="item-body">
-                <strong>{w.pseudo || "Perso pas encore connecté"}</strong>
+                <strong className="hk-name"><BreedIcon breed={breedIdFromName(w.breed)} size={16} /> {w.pseudo || "Perso pas encore connecté"}</strong>
                 <small title={w.exe}>{w.title}</small>
               </span>
               <select value={owner?.id ?? ""} disabled={!w.pseudo} title={w.pseudo ? "" : "Connecte un perso dans cette fenêtre, puis Actualiser"} onChange={(e) => assign(w, e.target.value)} aria-label="Perso associé">

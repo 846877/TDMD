@@ -1,6 +1,7 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { lastEvent, multiStore, prettyCombo, switchTo } from "../lib/multi";
 import { progressStore } from "../lib/progress";
+import { BREEDS } from "../lib/route";
 import { IconCheck } from "./Icons";
 
 /** Où en est chaque perso de l'équipe sur l'étape affichée. */
@@ -20,24 +21,54 @@ export function TeamChips({ status, compact }: { status: { id: string; name: str
   );
 }
 
-/** Bascule rapide entre persos (affichée dès qu'il y en a au moins deux). */
+/** Logo de la classe du perso (vide tant que la classe est inconnue). */
+export function BreedIcon({ pid, breed, size = 16 }: { pid?: string; breed?: number; size?: number }) {
+  const b = breed ?? (pid ? progressStore.breedOf(pid) : undefined);
+  const name = BREEDS.find(([id]) => id === b)?.[1];
+  if (!b || !name) return <span className="breed-ico none" style={{ width: size, height: size }} title="Classe inconnue" />;
+  return <img className="breed-ico" src={`/breeds/${b}.webp`} width={size} height={size} alt={name} title={name} draggable={false} />;
+}
+
+/** Bascule entre persos : le perso affiché, et un menu déroulant avec tous les persos (nom complet + classe). */
 export function ProfileStrip({ onSettings }: { onSettings: () => void }) {
   const profile = useSyncExternalStore(progressStore.subscribe, () => progressStore.profile());
   const multi = useSyncExternalStore(multiStore.subscribe, multiStore.get);
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    window.addEventListener("mousedown", close);
+    window.addEventListener("keydown", esc);
+    return () => { window.removeEventListener("mousedown", close); window.removeEventListener("keydown", esc); };
+  }, [open]);
   const profiles = progressStore.profiles();
   const team = progressStore.team();
   if (profiles.length < 2) return null;
+  const i = profiles.findIndex((p) => p.id === profile.id);
   return (
-    <div className="pf-strip" role="toolbar" aria-label="Changer de perso">
-      {profiles.map((p) => (
-        <button key={p.id} className={`pf-chip ${p.id === profile.id ? "on" : ""} ${team.on && team.ids.includes(p.id) ? "in-team" : ""}`}
-          onClick={() => void switchTo(p.id)}
-          title={`${p.name}${multi.hotkeys[p.id] ? ` (${prettyCombo(multi.hotkeys[p.id])})` : ""}`}>
-          {p.name}
-          {multi.hotkeys[p.id] && <small>{prettyCombo(multi.hotkeys[p.id])}</small>}
-        </button>
-      ))}
-      <button className="pf-chip gear" onClick={onSettings} title="Multi-compte : équipe, raccourcis, comparaison">⚙</button>
+    <div className="pf-bar" ref={ref}>
+      <button className="pf-current" onClick={() => setOpen(!open)} aria-expanded={open} title="Changer de perso">
+        <BreedIcon pid={profile.id} size={18} />
+        <span className="pf-name">{profile.name}</span>
+        <small>{i + 1}/{profiles.length}</small>
+        <span className="pf-caret">{open ? "▴" : "▾"}</span>
+      </button>
+      <button className="pf-gear" onClick={() => setOpen(!open)} title="Liste des persos">⚙</button>
+      {open && (
+        <div className="pf-menu" role="menu">
+          {profiles.map((p) => (
+            <button key={p.id} role="menuitem" className={`pf-item ${p.id === profile.id ? "on" : ""} ${team.on && team.ids.includes(p.id) ? "in-team" : ""}`}
+              onClick={() => { setOpen(false); void switchTo(p.id); }}>
+              <BreedIcon pid={p.id} size={20} />
+              <span className="pf-name">{p.name}</span>
+              {multi.hotkeys[p.id] && <small>{prettyCombo(multi.hotkeys[p.id])}</small>}
+            </button>
+          ))}
+          <button className="pf-item settings" onClick={() => { setOpen(false); onSettings(); }}>⚙ Réglages multi-compte</button>
+        </div>
+      )}
     </div>
   );
 }
@@ -70,7 +101,7 @@ export function MiniProfiles() {
         <button key={p.id} className={`mini-pf-chip ${p.id === profile.id ? "on" : ""} ${team.on && team.ids.includes(p.id) ? "in-team" : ""}`}
           onClick={() => void switchTo(p.id)}
           title={`${p.name}${multi.hotkeys[p.id] ? ` (${prettyCombo(multi.hotkeys[p.id])})` : ""}`}>
-          {short[i]}
+          <BreedIcon pid={p.id} size={13} />{short[i]}
         </button>
       ))}
     </div>

@@ -2,6 +2,7 @@
 // Rien n'est envoyé au jeu : on ne fait que passer sa fenêtre au premier plan, comme un clic sur la barre des tâches.
 
 import { progressStore } from "./progress";
+import { BREEDS } from "./route";
 
 export type MultiSettings = {
   /** Raccourci par perso (id du profil → « Alt+Digit1 »). */
@@ -59,7 +60,26 @@ export const windowNameOf = (pid: string) => {
   return w || progressStore.profiles().find((p) => p.id === pid)?.name || "";
 };
 
-export type GameWin = { title: string; exe: string; pseudo: string; id: number };
+export type GameWin = { title: string; exe: string; pseudo: string; breed?: string; id: number };
+
+const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+/** « Crâ », « Xelor »… (titre de la fenêtre) → id de classe. */
+export function breedIdFromName(name?: string): number | undefined {
+  if (!name) return undefined;
+  const n = norm(name);
+  return BREEDS.find(([, b]) => norm(b) === n)?.[0];
+}
+
+/** La classe affichée dans le titre de la fenêtre du jeu devient celle du perso associé. */
+function syncBreeds(wins: GameWin[]) {
+  for (const p of progressStore.profiles()) {
+    const name = windowNameOf(p.id).toLowerCase();
+    if (!name) continue;
+    const w = wins.find((x) => x.pseudo && x.pseudo.toLowerCase() === name);
+    const id = breedIdFromName(w?.breed);
+    if (id && progressStore.breedOf(p.id) !== id) progressStore.setBreedFor(p.id, id);
+  }
+}
 
 /** Dernière action multi-compte (affichée quelques secondes pour savoir si le raccourci a marché). */
 export let lastEvent: { text: string; ok: boolean; at: number } | null = null;
@@ -110,7 +130,9 @@ export async function listGameWindows(): Promise<GameWin[]> {
   if (!isTauri()) return [];
   try {
     const { invoke } = await import("@tauri-apps/api/core");
-    return await invoke("list_game_windows");
+    const wins = await invoke<GameWin[]>("list_game_windows");
+    syncBreeds(wins);
+    return wins;
   } catch {
     return [];
   }
@@ -142,6 +164,9 @@ let listening = false;
 async function ensureListener() {
   if (listening) return;
   listening = true;
+  // Détection des classes : on relit les titres des fenêtres de temps en temps (léger : juste les titres).
+  void listGameWindows();
+  setInterval(() => { if (progressStore.profiles().length > 1) void listGameWindows(); }, 30000);
   const { listen } = await import("@tauri-apps/api/event");
   await listen<{ pid: string; ok: boolean; found?: boolean; focused: boolean; follow?: boolean }>("tdmd-hotkey", (e) => {
     const { pid, ok, found, focused, follow } = e.payload;

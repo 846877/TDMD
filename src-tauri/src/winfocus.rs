@@ -7,6 +7,8 @@ pub struct GameWindow {
     pub exe: String,
     /// Pseudo du perso : début du titre du jeu (« Pseudo - Classe - version - Release »).
     pub pseudo: String,
+    /// Classe du perso : 2e partie du titre (« Pseudo - Classe - version »), vide sinon.
+    pub breed: String,
     /// Identifiant de la fenêtre, pour la passer devant sans ambiguïté.
     pub id: i64,
 }
@@ -29,6 +31,11 @@ mod imp {
     fn pseudo_of(title: &str) -> String {
         let parts: Vec<&str> = title.split(" - ").collect();
         if parts.len() >= 3 { parts[0].trim().to_string() } else { String::new() }
+    }
+
+    fn breed_of(title: &str) -> String {
+        let parts: Vec<&str> = title.split(" - ").collect();
+        if parts.len() >= 3 { parts[1].trim().to_string() } else { String::new() }
     }
 
     fn title_of(h: HWND) -> String {
@@ -77,7 +84,7 @@ mod imp {
                     let title = title_of(h);
                     if !title.is_empty() {
                         let pseudo = pseudo_of(&title);
-                        out.push((h, GameWindow { title, exe: exe_of(h), pseudo, id: h as i64 }));
+                        out.push((h, GameWindow { breed: breed_of(&title), title, exe: exe_of(h), pseudo, id: h as i64 }));
                     }
                 }
             }
@@ -122,7 +129,7 @@ mod imp {
                 return None;
             }
             let pseudo = pseudo_of(&title);
-            let w = GameWindow { title, exe: exe_of(h), pseudo, id: h as i64 };
+            let w = GameWindow { breed: breed_of(&title), title, exe: exe_of(h), pseudo, id: h as i64 };
             if is_game(&w) { Some((h as i64, w)) } else { None }
         }
     }

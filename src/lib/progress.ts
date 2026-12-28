@@ -238,6 +238,23 @@ export const progressStore = {
   setBreed(id: number) {
     update((p) => withValue(p, "breed", id, id > 0));
   },
+  /** Classe d'un perso précis (détectée dans le titre de sa fenêtre de jeu). */
+  breedOf(pid: string): number | undefined {
+    return store.profiles[pid]?.progress["breed"]?.step || undefined;
+  },
+  setBreedFor(pid: string, id: number) {
+    const p = store.profiles[pid];
+    if (!p) return;
+    const next = withValue(p, "breed", id, id > 0);
+    if (next === p) return;
+    store = { ...store, profiles: { ...store.profiles, [pid]: next } };
+    try {
+      localStorage.setItem(KEY, JSON.stringify(store));
+    } catch {
+      /* stockage indisponible */
+    }
+    listeners.forEach((l) => l());
+  },
 
   /** Coche ou décoche une quête entière (vue d'ensemble, liste des quêtes). */
   setQuestFinished(id: number, finished: boolean, total: number) {

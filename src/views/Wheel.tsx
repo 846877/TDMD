@@ -46,7 +46,9 @@ export function Wheel() {
           <button key={p.id} className={`wheel-item ${p.id === cur ? "on" : ""}`}
             style={{ left: `calc(50% + ${Math.cos(a) * R}px)`, top: `calc(50% + ${Math.sin(a) * R}px)` }}
             onClick={() => void invoke("wheel_pick", { pid: p.id })}>
-            <b>{p.name.slice(0, 2).toUpperCase()}</b>
+            {p.progress["breed"]?.step
+              ? <b className="has-ico"><img src={`/breeds/${p.progress["breed"].step}.webp`} alt="" width={30} height={30} draggable={false} /></b>
+              : <b>{p.name.slice(0, 2).toUpperCase()}</b>}
             <span>{p.name}</span>
           </button>
         );
