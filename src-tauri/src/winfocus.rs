@@ -24,6 +24,13 @@ mod imp {
         IsIconic, IsWindowVisible, SW_RESTORE, SetForegroundWindow, ShowWindow, SwitchToThisWindow,
     };
 
+    /// Pseudo du perso : seulement quand le titre a la forme « Pseudo - Classe - version ». Avant la connexion
+    /// d'un perso, le jeu affiche juste « Dofus » : pas de pseudo.
+    fn pseudo_of(title: &str) -> String {
+        let parts: Vec<&str> = title.split(" - ").collect();
+        if parts.len() >= 3 { parts[0].trim().to_string() } else { String::new() }
+    }
+
     fn title_of(h: HWND) -> String {
         unsafe {
             let n = GetWindowTextLengthW(h);
@@ -69,7 +76,7 @@ mod imp {
                 if IsWindowVisible(h) != 0 && pid != GetCurrentProcessId() {
                     let title = title_of(h);
                     if !title.is_empty() {
-                        let pseudo = title.split(" - ").next().unwrap_or("").trim().to_string();
+                        let pseudo = pseudo_of(&title);
                         out.push((h, GameWindow { title, exe: exe_of(h), pseudo, id: h as i64 }));
                     }
                 }
@@ -114,7 +121,7 @@ mod imp {
             if title.is_empty() {
                 return None;
             }
-            let pseudo = title.split(" - ").next().unwrap_or("").trim().to_string();
+            let pseudo = pseudo_of(&title);
             let w = GameWindow { title, exe: exe_of(h), pseudo, id: h as i64 };
             if is_game(&w) { Some((h as i64, w)) } else { None }
         }

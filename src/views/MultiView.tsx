@@ -77,7 +77,7 @@ export function MultiView({ data, onBack, overview }: { data: AllData; onBack: (
     return () => clearInterval(t);
   }, []);
   /** Perso associé à une fenêtre (son pseudo correspond au nom cherché du perso). */
-  const ownerOf = (w: GameWin) => profiles.find((p) => windowNameOf(p.id).toLowerCase() === w.pseudo.toLowerCase());
+  const ownerOf = (w: GameWin) => !w.pseudo ? undefined : profiles.find((p) => windowNameOf(p.id).toLowerCase() === w.pseudo.toLowerCase());
   const assign = (w: GameWin, pid: string) => {
     const windowName = { ...multiStore.get().windowName };
     for (const p of profiles) if (windowNameOf(p.id).toLowerCase() === w.pseudo.toLowerCase()) windowName[p.id] = `__aucune__${p.id}`;
@@ -183,7 +183,7 @@ export function MultiView({ data, onBack, overview }: { data: AllData; onBack: (
               multiStore.set({ hotkeys });
             }} />
             {multi.focusGame && (() => {
-              const w = wins?.find((x) => x.pseudo.toLowerCase() === windowNameOf(p.id).toLowerCase());
+              const w = wins?.find((x) => !!x.pseudo && x.pseudo.toLowerCase() === windowNameOf(p.id).toLowerCase());
               return (
                 <>
                   <span className={`badge ${w ? "ok" : "dim"}`} title={w ? w.title : "Aucune fenêtre associée : associe-la dans la liste ci-dessous"}>
@@ -227,10 +227,10 @@ export function MultiView({ data, onBack, overview }: { data: AllData; onBack: (
           return (
             <div key={w.id} className="hk-row win-row">
               <span className="item-body">
-                <strong>{w.pseudo || w.title}</strong>
+                <strong>{w.pseudo || "Perso pas encore connecté"}</strong>
                 <small title={w.exe}>{w.title}</small>
               </span>
-              <select value={owner?.id ?? ""} onChange={(e) => assign(w, e.target.value)} aria-label="Perso associé">
+              <select value={owner?.id ?? ""} disabled={!w.pseudo} title={w.pseudo ? "" : "Connecte un perso dans cette fenêtre, puis Actualiser"} onChange={(e) => assign(w, e.target.value)} aria-label="Perso associé">
                 <option value="">— associer à un perso —</option>
                 {profiles.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
               </select>

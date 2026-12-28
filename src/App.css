@@ -655,3 +655,5 @@ html.is-wheel body::before, html.is-wheel body::after { display: none !important
 .pm-import input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .pm-ok { color: var(--gold); font-size: 11px; }
 .pm-ko { color: #ff6b8b; font-size: 11px; }
+.update-banner.blocked { flex-direction: column; align-items: stretch; gap: 6px; border-color: #ff6b8b; font-size: 11.5px; line-height: 1.35; }
+.update-banner.blocked .ub-actions { display: flex; gap: 6px; flex-wrap: wrap; }
