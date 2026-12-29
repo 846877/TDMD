@@ -25,6 +25,16 @@ export type MultiSettings = {
 const KEY = "tdmd:multi:v1";
 const listeners = new Set<() => void>();
 let settings: MultiSettings = load();
+// Persos en double fusionnés (synchro entre PC) : leurs raccourcis, fenêtres et rang d'initiative suivent.
+progressStore.onMerge((remap) => {
+  const mv = <T,>(rec: Record<string, T> = {}) => {
+    const out: Record<string, T> = {};
+    for (const [k, v] of Object.entries(rec)) { const to = remap[k] ?? k; if (!(to in out) || k === to) out[to] = v; }
+    return out;
+  };
+  const order = (settings.order ?? []).map((id) => remap[id] ?? id).filter((id, i, a) => a.indexOf(id) === i);
+  multiStore.set({ hotkeys: mv(settings.hotkeys), windowName: mv(settings.windowName), order });
+});
 // Le mode équipe a été retiré : on le coupe s'il était resté actif.
 if (progressStore.team().on) progressStore.setTeamOn(false);
 
@@ -259,3 +269,6 @@ export async function pauseHotkeys() {
     /* rien à couper */
   }
 }
+
+// Au lancement : fusionne les persos déjà en double (créés sur deux PC avant la synchro).
+progressStore.dedupeNow();

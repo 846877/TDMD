@@ -80,13 +80,57 @@ function load(): Store {
 let store = load();
 const listeners = new Set<() => void>();
 
+/** Persos fusionnés (doublons de nom) : ancien id → id gardé. Le multi-compte y reporte ses réglages. */
+const mergeListeners = new Set<(remap: Record<string, string>) => void>();
+
+/**
+ * Même perso en double (même nom, majuscules mises à part : créé sur chaque PC avant la synchro).
+ * On le fusionne en un seul. L'id gardé est choisi de la même façon sur tous les PC (le plus petit),
+ * pour que les PC tombent d'accord sans se renvoyer les doublons.
+ */
+function dedupe(next: Store): { store: Store; remap: Record<string, string> } {
+  const groups = new Map<string, Profile[]>();
+  for (const p of Object.values(next.profiles)) {
+    const k = p.name.trim().toLowerCase();
+    groups.set(k, [...(groups.get(k) ?? []), p]);
+  }
+  const remap: Record<string, string> = {};
+  const profiles = { ...next.profiles };
+  for (const g of groups.values()) {
+    if (g.length < 2) continue;
+    g.sort((a, b) => (a.id < b.id ? -1 : 1));
+    // On garde le nom du perso le plus avancé (celui que le joueur utilise vraiment).
+    const best = [...g].sort((a, b) => Object.keys(b.progress).length - Object.keys(a.progress).length)[0];
+    let keep: Profile = { ...g[0], name: best.name };
+    for (const o of g.slice(1)) {
+      const progress = { ...keep.progress };
+      for (const [k, v] of Object.entries(o.progress)) {
+        const l = progress[k];
+        if (!l || (v.done && !l.done) || (v.done === l.done && v.step > l.step)) progress[k] = v;
+      }
+      const active = [...keep.active, ...o.active.filter((a) => !keep.active.some((x) => x.id === a.id))];
+      keep = { ...keep, progress, active, history: [...keep.history, ...o.history].slice(-300), rev: (keep.rev ?? 0) + (o.rev ?? 0) + 1 };
+      delete profiles[o.id];
+      remap[o.id] = keep.id;
+    }
+    profiles[keep.id] = keep;
+  }
+  if (!Object.keys(remap).length) return { store: next, remap };
+  const current = remap[next.current] ?? next.current;
+  const team = next.team?.map((id) => remap[id] ?? id).filter((id, i, a) => a.indexOf(id) === i);
+  return { store: { ...next, profiles, current, team }, remap };
+}
+
 function commit(next: Store) {
+  const d = dedupe(next);
+  next = d.store;
   store = next;
   try {
     localStorage.setItem(KEY, JSON.stringify(store));
   } catch {
     /* stockage indisponible */
   }
+  if (Object.keys(d.remap).length) mergeListeners.forEach((l) => l(d.remap));
   listeners.forEach((l) => l());
 }
 
@@ -126,6 +170,15 @@ function withValue(p: Profile, key: string, step: number, done: boolean): Profil
 }
 
 export const progressStore = {
+  /** Prévenu quand des persos en double sont fusionnés (ancien id → id gardé). */
+  onMerge(l: (remap: Record<string, string>) => void) {
+    mergeListeners.add(l);
+    return () => mergeListeners.delete(l);
+  },
+  /** Fusionne les persos en double déjà présents (au lancement). */
+  dedupeNow() {
+    commit(store);
+  },
   subscribe(l: () => void) {
     listeners.add(l);
     return () => listeners.delete(l);
