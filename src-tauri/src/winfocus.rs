@@ -23,7 +23,7 @@ mod imp {
     use windows_sys::Win32::UI::Input::KeyboardAndMouse::{INPUT, INPUT_0, INPUT_MOUSE, MOUSEEVENTF_MOVE, MOUSEINPUT, SendInput};
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         BringWindowToTop, EnumWindows, GetForegroundWindow, InternalGetWindowText, GetWindowThreadProcessId,
-        IsIconic, IsWindowVisible, SW_RESTORE, SetForegroundWindow, ShowWindow, SwitchToThisWindow,
+        IsIconic, IsWindow, IsWindowVisible, SW_RESTORE, SetForegroundWindow, ShowWindow, SwitchToThisWindow,
     };
 
     /// Pseudo du perso : seulement quand le titre a la forme « Pseudo - Classe - version ». Avant la connexion
@@ -156,19 +156,57 @@ mod imp {
         unsafe { GetForegroundWindow() as i64 }
     }
 
+    // Fenêtres du jeu gardées en mémoire et rafraîchies en continu par un fil à part (toutes les 0,5 s) :
+    // un raccourci n'a plus à parcourir toutes les fenêtres de Windows, il prend directement la bonne.
+    static GAMES: std::sync::Mutex<Vec<(isize, GameWindow)>> = std::sync::Mutex::new(Vec::new());
+    static WATCH: std::sync::Once = std::sync::Once::new();
+
+    fn refresh() -> Vec<(isize, GameWindow)> {
+        let v: Vec<(isize, GameWindow)> = all().into_iter().filter(|(_, w)| is_game(w)).map(|(h, w)| (h as isize, w)).collect();
+        *GAMES.lock().unwrap() = v.clone();
+        v
+    }
+
+    fn games() -> Vec<(isize, GameWindow)> {
+        WATCH.call_once(|| {
+            refresh();
+            std::thread::spawn(|| loop {
+                std::thread::sleep(std::time::Duration::from_millis(500));
+                refresh();
+            });
+        });
+        GAMES.lock().unwrap().clone()
+    }
+
+    /// Pseudos des persos connectés (fenêtres du jeu ouvertes), sans attendre.
+    pub fn connected() -> Vec<String> {
+        games().into_iter().map(|(_, w)| w.pseudo.to_lowercase()).filter(|p| !p.is_empty()).collect()
+    }
+
+    fn pick(wins: &[(isize, GameWindow)], needle: &str) -> Option<isize> {
+        wins.iter()
+            .find(|(_, w)| w.title.to_lowercase().split(" - ").next().map(|s| s.trim()) == Some(needle))
+            .or_else(|| wins.iter().find(|(_, w)| w.title.to_lowercase().contains(needle)))
+            .map(|(h, _)| *h)
+    }
+
     pub fn focus(name: &str) -> bool {
         let needle = name.trim().to_lowercase();
         if needle.is_empty() {
             return false;
         }
-        // Titre du jeu : « Pseudo - Classe - version - Release ». On cherche d'abord le pseudo exact en début de titre.
-        let wins: Vec<(HWND, GameWindow)> = all().into_iter().filter(|(_, w)| is_game(w)).collect();
-        let pick = wins
-            .iter()
-            .find(|(_, w)| w.title.to_lowercase().split(" - ").next().map(|s| s.trim()) == Some(needle.as_str()))
-            .or_else(|| wins.iter().find(|(_, w)| w.title.to_lowercase().contains(&needle)));
-        let Some((h, _)) = pick else { return false };
-        bring(*h)
+        // D'abord la liste en mémoire ; on vérifie que la fenêtre existe toujours avec ce perso.
+        if let Some(h) = pick(&games(), &needle) {
+            let h = h as HWND;
+            if unsafe { IsWindow(h) } != 0 && title_of(h).to_lowercase().contains(&needle) {
+                return bring(h);
+            }
+        }
+        // Fenêtre fermée ou changée entre-temps : on relit tout une fois.
+        match pick(&refresh(), &needle) {
+            Some(h) => bring(h as HWND),
+            None => false,
+        }
     }
 
     pub fn focus_id(id: i64) -> bool {
@@ -185,6 +223,12 @@ mod imp {
             // Pas de rattachement à la file d'entrée d'une autre appli (AttachThreadInput) : ça pouvait
             // bloquer la souris et le clavier de tout Windows. Si Windows refuse le premier plan,
             // on passe par la bascule de fenêtre du système (comme Alt+Tab).
+            // Le « coup de pouce » d'abord (instantané) : la fenêtre passe devant du premier coup, sans attente.
+            let nudge = INPUT {
+                r#type: INPUT_MOUSE,
+                Anonymous: INPUT_0 { mi: MOUSEINPUT { dx: 0, dy: 0, mouseData: 0, dwFlags: MOUSEEVENTF_MOVE, time: 0, dwExtraInfo: 0 } },
+            };
+            SendInput(1, &nudge, std::mem::size_of::<INPUT>() as i32);
             let mut ok = SetForegroundWindow(h) != 0;
             if !ok {
                 // Windows ne laisse passer une fenêtre devant qu'à l'appli qui a reçu la dernière action de
@@ -224,6 +268,9 @@ mod imp {
     pub fn focus(_name: &str) -> bool {
         false
     }
+    pub fn connected() -> Vec<String> {
+        Vec::new()
+    }
     pub fn focus_id(_id: i64) -> bool {
         false
     }
@@ -235,6 +282,9 @@ mod imp {
     }
 }
 
+pub fn connected_pseudos() -> Vec<String> {
+    imp::connected()
+}
 pub fn list_game_windows() -> Vec<GameWindow> {
     imp::list()
 }

@@ -91,7 +91,7 @@ fn cycle(app: &AppHandle, dir: i32) {
     let i = cfg.persos.iter().position(|p| p.pid == cur).map(|i| i as i32).unwrap_or(-1);
     // Avec la mise au premier plan : on saute les persos dont la fenêtre n'est pas ouverte et connectée.
     let connected: Option<Vec<String>> = if cfg.focus {
-        let v: Vec<String> = crate::winfocus::list_game_windows().into_iter().map(|w| w.pseudo.to_lowercase()).filter(|p| !p.is_empty()).collect();
+        let v = crate::winfocus::connected_pseudos();
         if v.is_empty() { None } else { Some(v) }
     } else {
         None
