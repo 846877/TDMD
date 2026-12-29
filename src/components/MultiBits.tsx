@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { lastEvent, multiStore, prettyCombo, switchTo } from "../lib/multi";
+import { byInitiative, lastEvent, multiStore, prettyCombo, switchTo } from "../lib/multi";
 import { progressStore } from "../lib/progress";
 import { BREEDS } from "../lib/route";
 import { IconCheck } from "./Icons";
@@ -43,7 +43,7 @@ export function ProfileStrip({ onSettings }: { onSettings: () => void }) {
     window.addEventListener("keydown", esc);
     return () => { window.removeEventListener("mousedown", close); window.removeEventListener("keydown", esc); };
   }, [open]);
-  const profiles = progressStore.profiles();
+  const profiles = [...progressStore.profiles()].sort(byInitiative);
   const team = progressStore.team();
   if (profiles.length < 2) return null;
   const i = profiles.findIndex((p) => p.id === profile.id);
@@ -91,7 +91,7 @@ export function shortNames(names: string[]): string[] {
 export function MiniProfiles() {
   const profile = useSyncExternalStore(progressStore.subscribe, () => progressStore.profile());
   const multi = useSyncExternalStore(multiStore.subscribe, multiStore.get);
-  const profiles = progressStore.profiles();
+  const profiles = [...progressStore.profiles()].sort(byInitiative);
   if (profiles.length < 2) return null;
   const short = shortNames(profiles.map((p) => p.name));
   const team = progressStore.team();

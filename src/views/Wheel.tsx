@@ -18,7 +18,17 @@ export function Wheel() {
     let off: (() => void) | undefined;
     // À chaque ouverture : on relit les persos (ajoutés ou renommés dans la fenêtre principale).
     void import("@tauri-apps/api/event").then(({ listen }) =>
-      listen("tdmd-wheel-open", () => { progressStore.reload(); setOpenAt(Date.now()); }).then((u) => (off = u))).catch(() => {
+      Promise.all([
+        listen("tdmd-wheel-open", () => { progressStore.reload(); setOpenAt(Date.now()); }),
+        // Bouton relâché : on prend la tête sous le curseur. Ailleurs, la roue se ferme
+        // (sauf après un simple clic rapide : elle reste ouverte pour choisir au clic).
+        listen<{ x: number; y: number; held: number }>("tdmd-wheel-release", (e) => {
+          const { x, y, held } = e.payload;
+          const item = document.elementFromPoint(x, y)?.closest<HTMLElement>(".wheel-item");
+          if (item?.dataset.pid) void invoke("wheel_pick", { pid: item.dataset.pid });
+          else if (held > 350) void invoke("wheel_close");
+        }),
+      ]).then((us) => (off = () => us.forEach((u) => u())))).catch(() => {
       /* hors de l'appli installée */
     });
     const esc = (e: KeyboardEvent) => e.key === "Escape" && void invoke("wheel_close");
@@ -43,7 +53,7 @@ export function Wheel() {
       {profiles.map((p, i) => {
         const a = (i / n) * Math.PI * 2 - Math.PI / 2;
         return (
-          <button key={p.id} className={`wheel-item ${p.id === cur ? "on" : ""}`}
+          <button key={p.id} data-pid={p.id} className={`wheel-item ${p.id === cur ? "on" : ""}`}
             style={{ left: `calc(50% + ${Math.cos(a) * R}px)`, top: `calc(50% + ${Math.sin(a) * R}px)` }}
             onClick={() => void invoke("wheel_pick", { pid: p.id })}>
             {p.progress["breed"]?.step

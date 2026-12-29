@@ -47,6 +47,8 @@ enum Action {
     Next,
     Prev,
     Wheel,
+    /// Bouton de la roue relâché (maintenir, glisser sur une tête, relâcher).
+    WheelRelease,
 }
 
 static APP: OnceLock<AppHandle> = OnceLock::new();
@@ -60,6 +62,8 @@ enum MouseBtn {
     Middle,
     X1,
     X2,
+    Left,
+    Right,
 }
 
 fn config() -> Option<Config> {
@@ -81,12 +85,30 @@ fn cycle(app: &AppHandle, dir: i32) {
     if cfg.persos.is_empty() {
         return;
     }
+    // L'ordre reçu est déjà celui de l'initiative (plus haute d'abord).
     let cur = CURRENT.lock().unwrap().clone();
     let n = cfg.persos.len() as i32;
     let i = cfg.persos.iter().position(|p| p.pid == cur).map(|i| i as i32).unwrap_or(-1);
-    let j = ((i + dir) % n + n) % n;
-    let pid = cfg.persos[j as usize].pid.clone();
-    fire(app, &pid);
+    // Avec la mise au premier plan : on saute les persos dont la fenêtre n'est pas ouverte et connectée.
+    let connected: Option<Vec<String>> = if cfg.focus {
+        let v: Vec<String> = crate::winfocus::list_game_windows().into_iter().map(|w| w.pseudo.to_lowercase()).filter(|p| !p.is_empty()).collect();
+        if v.is_empty() { None } else { Some(v) }
+    } else {
+        None
+    };
+    let ok = |p: &Perso| match &connected {
+        Some(v) => { let w = p.window.trim().to_lowercase(); !w.is_empty() && v.contains(&w) }
+        None => true,
+    };
+    for k in 1..=n {
+        let j = (((i + dir * k) % n) + n) % n;
+        let p = &cfg.persos[j as usize];
+        if ok(p) {
+            let pid = p.pid.clone();
+            fire(app, &pid);
+            return;
+        }
+    }
 }
 
 /// Un seul fil de travail pour les raccourcis clavier : les appuis sont traités dans l'ordre, sans bloquer l'appli.
@@ -111,6 +133,7 @@ fn run(app: &AppHandle, a: &Action) {
         Action::Next => cycle(app, 1),
         Action::Prev => cycle(app, -1),
         Action::Wheel => open_wheel(app),
+        Action::WheelRelease => wheel_release(app),
     }
 }
 
@@ -128,8 +151,14 @@ fn parse_mouse(combo: &str) -> Option<(MouseBtn, bool, bool, bool)> {
             "mousemiddle" => btn = Some(MouseBtn::Middle),
             "mouse4" => btn = Some(MouseBtn::X1),
             "mouse5" => btn = Some(MouseBtn::X2),
+            "mouseleft" => btn = Some(MouseBtn::Left),
+            "mouseright" => btn = Some(MouseBtn::Right),
             _ => return None,
         }
+    }
+    // Clic gauche / droit seulement avec un modificateur, sinon plus aucun clic normal ne passerait.
+    if matches!(btn, Some(MouseBtn::Left | MouseBtn::Right)) && !(ctrl || alt || shift) {
+        return None;
     }
     btn.map(|b| (b, ctrl, alt, shift))
 }
@@ -216,8 +245,11 @@ pub fn create_wheel(app: &AppHandle) {
         .build();
 }
 
+static WHEEL_OPENED: Mutex<Option<std::time::Instant>> = Mutex::new(None);
+
 fn open_wheel(app: &AppHandle) {
     let Some(win) = app.get_webview_window("wheel") else { return };
+    *WHEEL_OPENED.lock().unwrap() = Some(std::time::Instant::now());
     // Centrée sur le curseur de la souris.
     if let Some((x, y)) = cursor_pos() {
         let scale = win.scale_factor().unwrap_or(1.0);
@@ -239,6 +271,30 @@ fn cursor_pos() -> Option<(i32, i32)> {
 #[cfg(not(windows))]
 fn cursor_pos() -> Option<(i32, i32)> {
     None
+}
+
+#[derive(serde::Serialize, Clone)]
+struct Release {
+    /// Position du curseur dans la roue (pixels CSS).
+    x: f64,
+    y: f64,
+    /// Temps passé bouton enfoncé (ms) : un simple clic laisse la roue ouverte.
+    held: u64,
+}
+
+/// Bouton relâché : la roue choisit la tête sous le curseur (ou se ferme si on a glissé ailleurs).
+fn wheel_release(app: &AppHandle) {
+    let Some(win) = app.get_webview_window("wheel") else { return };
+    if !win.is_visible().unwrap_or(false) {
+        return;
+    }
+    let held = WHEEL_OPENED.lock().unwrap().map(|t| t.elapsed().as_millis() as u64).unwrap_or(0);
+    let Some((cx, cy)) = cursor_pos() else { return };
+    let Ok(pos) = win.inner_position() else { return };
+    let scale = win.scale_factor().unwrap_or(1.0);
+    let x = (cx - pos.x) as f64 / scale;
+    let y = (cy - pos.y) as f64 / scale;
+    let _ = win.emit("tdmd-wheel-release", Release { x, y, held });
 }
 
 /// Choix d'un perso dans la roue.
@@ -312,13 +368,24 @@ mod mouse_hook {
     use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_CONTROL, VK_MENU, VK_SHIFT};
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         CallNextHookEx, GetMessageW, MSG, MSLLHOOKSTRUCT, PostThreadMessageW, SetWindowsHookExW, UnhookWindowsHookEx,
-        WH_MOUSE_LL, WM_MBUTTONDOWN, WM_MBUTTONUP, WM_QUIT, WM_XBUTTONDOWN, WM_XBUTTONUP,
+        WH_MOUSE_LL, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONDOWN, WM_MBUTTONUP, WM_QUIT, WM_RBUTTONDOWN, WM_RBUTTONUP,
+        WM_XBUTTONDOWN, WM_XBUTTONUP,
     };
 
     /// Fil du crochet (0 : pas de crochet posé).
     static THREAD: AtomicU32 = AtomicU32::new(0);
     /// Boutons dont on a gardé l'appui (bit = MouseBtn) : seul leur relâchement est gardé aussi.
     static SWALLOWED: AtomicU8 = AtomicU8::new(0);
+    /// Boutons qui ont ouvert la roue et sont encore enfoncés.
+    static WHEEL_HELD: AtomicU8 = AtomicU8::new(0);
+
+    fn send(a: Action) {
+        if let Ok(g) = WORK.try_lock() {
+            if let Some(tx) = g.as_ref() {
+                let _ = tx.send(a);
+            }
+        }
+    }
     static WORK: Mutex<Option<Sender<Action>>> = Mutex::new(None);
 
     fn down(vk: u16) -> bool {
@@ -341,6 +408,8 @@ mod mouse_hook {
                 let msg = w as u32;
                 let btn = match msg {
                     WM_MBUTTONDOWN | WM_MBUTTONUP => Some(MouseBtn::Middle),
+                    WM_LBUTTONDOWN | WM_LBUTTONUP => Some(MouseBtn::Left),
+                    WM_RBUTTONDOWN | WM_RBUTTONUP => Some(MouseBtn::Right),
                     WM_XBUTTONDOWN | WM_XBUTTONUP => {
                         let info = &*(l as *const MSLLHOOKSTRUCT);
                         Some(if (info.mouseData >> 16) & 0xFFFF == 1 { MouseBtn::X1 } else { MouseBtn::X2 })
@@ -349,19 +418,21 @@ mod mouse_hook {
                 };
                 if let Some(b) = btn {
                     let bit = 1u8 << (b as u8);
-                    if msg == WM_MBUTTONDOWN || msg == WM_XBUTTONDOWN {
+                    if msg == WM_MBUTTONDOWN || msg == WM_XBUTTONDOWN || msg == WM_LBUTTONDOWN || msg == WM_RBUTTONDOWN {
                         if let Some(action) = matching(b) {
-                            if let Ok(g) = WORK.try_lock() {
-                                if let Some(tx) = g.as_ref() {
-                                    let _ = tx.send(action);
-                                }
+                            if matches!(action, Action::Wheel) {
+                                WHEEL_HELD.fetch_or(bit, Ordering::SeqCst);
                             }
+                            send(action);
                             // Le bouton sert de raccourci : on ne le transmet pas, et on retient qu'il faudra aussi garder son relâchement.
                             SWALLOWED.fetch_or(bit, Ordering::SeqCst);
                             return 1;
                         }
                     } else if SWALLOWED.fetch_and(!bit, Ordering::SeqCst) & bit != 0 {
-                        // Relâchement d'un appui qu'on a gardé.
+                        // Relâchement d'un appui qu'on a gardé (pour la roue : choix de la tête sous le curseur).
+                        if WHEEL_HELD.fetch_and(!bit, Ordering::SeqCst) & bit != 0 {
+                            send(Action::WheelRelease);
+                        }
                         return 1;
                     }
                     // Sinon le relâchement passe TOUJOURS : une fenêtre qui a reçu l'appui (par exemple TDMD pendant

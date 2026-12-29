@@ -4,7 +4,6 @@ import { TargetIcon } from "../components/TargetIcon";
 import type { AllData } from "../lib/guides";
 import { BreedPicker } from "../components/BreedPicker";
 import { copyTravel, openGuide, useGuide } from "../lib/useGuide";
-import { TeamChips } from "../components/MultiBits";
 
 /** Le guide pas à pas d'un parcours suivi (onglet "En cours"). */
 export function GuideView({
@@ -18,7 +17,7 @@ export function GuideView({
   onBack: () => void;
   onOverview: () => void;
 }) {
-  const { active, route, step, validate: doValidate, back: doBack, q, qTotal, qDone, pct, canUndo, teamStatus } = useGuide(data, guideId);
+  const { active, route, step, validate: doValidate, back: doBack, q, qTotal, qDone, pct, canUndo } = useGuide(data, guideId);
   const [copied, setCopied] = useState(false);
   const validate = () => {
     doValidate();
@@ -82,7 +81,6 @@ export function GuideView({
             </div>
           )}
 
-          <TeamChips status={teamStatus} />
           <section className="step-card" key={`${step.questId}-${qDone}-${step.extraKey}`}>
             {stepName && <div className="quest-name">{stepName}</div>}
             {step.extraKey && <div className="quest-name">Objectif de succès</div>}

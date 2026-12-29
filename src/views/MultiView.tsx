@@ -4,7 +4,7 @@ import { DofusImage } from "../components/TargetIcon";
 import type { AllData } from "../lib/guides";
 import { breedIdFromName } from "../lib/multi";
 import { BreedIcon } from "../components/MultiBits";
-import { BREEDS } from "../lib/route";
+import { byInitiative } from "../lib/multi";
 import { applyHotkeys, comboFromEvent, comboFromMouse, focusWindow, pauseHotkeys, hotkeyErrors, listGameWindows, multiStore, prettyCombo, switchTo, windowNameOf, type GameWin } from "../lib/multi";
 import { progressStore, readerOf } from "../lib/progress";
 import { collect, targetProgress, type RouteTarget } from "../lib/route";
@@ -46,11 +46,14 @@ function HotkeyInput({ value, onChange }: { value?: string; onChange: (v: string
     window.addEventListener("mousedown", mouse, true);
     window.addEventListener("mouseup", block, true);
     window.addEventListener("auxclick", block, true);
+    const noMenu = (e: MouseEvent) => e.preventDefault();
+    window.addEventListener("contextmenu", noMenu, true);
     return () => {
       window.removeEventListener("keydown", key, true);
       window.removeEventListener("mousedown", mouse, true);
       window.removeEventListener("mouseup", block, true);
       window.removeEventListener("auxclick", block, true);
+      window.removeEventListener("contextmenu", noMenu, true);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rec]);
@@ -69,7 +72,6 @@ export function MultiView({ data, onBack, overview }: { data: AllData; onBack: (
   const profile = useSyncExternalStore(progressStore.subscribe, () => progressStore.profile());
   const multi = useSyncExternalStore(multiStore.subscribe, multiStore.get);
   const profiles = progressStore.profiles();
-  const team = progressStore.team();
   const [wins, setWins] = useState<GameWin[] | null>(null);
   const [scanning, setScanning] = useState(false);
   const scan = async () => { setScanning(true); setWins(await listGameWindows()); setScanning(false); };
@@ -117,10 +119,6 @@ export function MultiView({ data, onBack, overview }: { data: AllData; onBack: (
     [dofus, data, sig],
   );
 
-  const toggleTeam = (id: string) => {
-    const ids = progressStore.team().ids;
-    progressStore.setTeam(ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]);
-  };
   const detail = open ? table.find((d) => d.name === open) : null;
   const detailQuests = useMemo(() => {
     if (!detail) return [];
@@ -150,30 +148,34 @@ export function MultiView({ data, onBack, overview }: { data: AllData; onBack: (
         </form>
       )}
 
-      <h3 className="section">Mode équipe <span>{team.on ? "actif" : "désactivé"}</span></h3>
+      <h3 className="section">Ordre d'initiative <span>suivant / précédent</span></h3>
       <p className="hint">
-        Tes persos jouent ensemble : un seul guide pour tous. Le guide attend le perso le moins avancé, et « Fait » valide
-        l'étape pour chaque perso en retard (ceux déjà plus loin ne bougent pas). Les quêtes de classe ne comptent que pour
-        les persos de la bonne classe. « Précédent » annule pour tout le monde.
+        Entre l'initiative de chaque perso : « Perso suivant » passe du plus haut au plus bas, comme l'ordre de jeu en combat.
+        Les persos dont la fenêtre n'est pas connectée sont sautés.
       </p>
-      <label className="hide-done"><input type="checkbox" checked={team.on} onChange={(e) => progressStore.setTeamOn(e.target.checked)} /> Activer le mode équipe</label>
       <div className="list">
-        {profiles.map((p) => (
-          <label key={p.id} className={`check-row ${team.ids.includes(p.id) ? "is-on" : ""}`}>
-            <input type="checkbox" checked={team.ids.includes(p.id)} onChange={() => toggleTeam(p.id)} />
-            <span className="box"><IconCheck size={12} /></span>
-            <BreedIcon pid={p.id} size={22} />
-            <span className="item-body"><strong>{p.name}</strong><small>{p.progress["breed"]?.step ? BREEDS.find(([b]) => b === p.progress["breed"].step)?.[1] ?? "classe choisie" : "classe détectée à l'ouverture de sa fenêtre (ou menu du perso)"}</small></span>
-          </label>
+        {[...profiles].sort(byInitiative).map((p, i) => (
+          <div key={p.id} className="hk-row ini-row">
+            <span className="ini-rank">{i + 1}</span>
+            <strong className="hk-name"><BreedIcon pid={p.id} size={16} /> {p.name}</strong>
+            <input className="ini-input" type="number" min={0} max={99999} inputMode="numeric" placeholder="init."
+              value={multi.initiative?.[p.id] ?? ""}
+              onChange={(e) => {
+                const initiative = { ...(multi.initiative ?? {}) };
+                const v = parseInt(e.target.value, 10);
+                if (Number.isFinite(v) && v >= 0) initiative[p.id] = v; else delete initiative[p.id];
+                multiStore.set({ initiative });
+              }} />
+          </div>
         ))}
       </div>
-      {team.on && team.ids.length < 2 && <p className="hint sub">Coche au moins deux persos.</p>}
 
       <h3 className="section">Raccourcis clavier <span>{isTauri() ? "partout, même en jeu" : "dans l'appli installée"}</span></h3>
       <p className="hint">
         Un raccourci par perso : TDMD passe sur ce perso et, si tu le veux, met sa fenêtre Dofus au premier plan (comme un clic
         sur la barre des tâches, rien n'est envoyé au jeu). Clique sur le bouton puis appuie sur la touche de ton choix, seule
-        ou avec Ctrl / Alt / Maj, ou sur un bouton de souris (clic molette, boutons latéraux 4 et 5). Échap pour annuler,
+        ou avec Ctrl / Alt / Maj, ou sur un bouton de souris (clic molette, boutons latéraux 4 et 5, ou clic gauche / droit
+        avec Ctrl, Alt ou Maj). Pour la roue : garde le bouton enfoncé, glisse sur une tête et relâche pour changer de fenêtre. Échap pour annuler,
         × pour effacer. Attention : la touche choisie ne sera plus reçue par le
         jeu, évite donc une touche dont tu te sers en combat.
       </p>

@@ -679,3 +679,6 @@ html.is-wheel body::before, html.is-wheel body::after { display: none !important
 .mini-pf-chip .breed-ico { margin-right: 3px; }
 .hk-name { display: inline-flex; align-items: center; gap: 5px; }
 .wheel-item b.has-ico { padding: 0; display: grid; place-items: center; } .wheel-item b.has-ico img { width: 80%; height: 80%; object-fit: contain; }
+.ini-row .ini-rank { flex: none; width: 20px; height: 20px; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--gold); color: var(--gold); font-family: var(--mono); font-size: 10.5px; }
+.ini-row .ini-input { flex: none; width: 92px; padding: 4px 8px; border-radius: 6px; border: 1px solid var(--line); background: #050807; color: var(--gold); font-family: var(--mono); font-size: 12px; text-align: right; }
+.ini-row .ini-input:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 6px #39ff8844; }

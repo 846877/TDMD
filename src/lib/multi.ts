@@ -7,6 +7,8 @@ import { BREEDS } from "./route";
 export type MultiSettings = {
   /** Raccourci par perso (id du profil → « Alt+Digit1 »). */
   hotkeys: Record<string, string>;
+  /** Initiative de chaque perso : ordre de « suivant / précédent » (plus haute d'abord). */
+  initiative?: Record<string, number>;
   /** Raccourcis « perso suivant » / « perso précédent ». */
   next?: string;
   prev?: string;
@@ -23,6 +25,8 @@ export type MultiSettings = {
 const KEY = "tdmd:multi:v1";
 const listeners = new Set<() => void>();
 let settings: MultiSettings = load();
+// Le mode équipe a été retiré : on le coupe s'il était resté actif.
+if (progressStore.team().on) progressStore.setTeamOn(false);
 
 function load(): MultiSettings {
   const base: MultiSettings = { hotkeys: {}, focusGame: true, windowName: {}, follow: true };
@@ -58,6 +62,16 @@ export const windowNameOf = (pid: string) => {
   const w = settings.windowName[pid]?.trim();
   if (w?.startsWith("__aucune__")) return ""; // fenêtre dissociée à la main
   return w || progressStore.profiles().find((p) => p.id === pid)?.name || "";
+};
+
+/** Tri par initiative (plus haute d'abord) ; sans initiative, l'ordre de création est gardé, après. */
+export const byInitiative = (a: { id: string }, b: { id: string }) => {
+  const ini = settings.initiative ?? {};
+  const x = ini[a.id], y = ini[b.id];
+  if (x == null && y == null) return 0;
+  if (x == null) return 1;
+  if (y == null) return -1;
+  return y - x;
 };
 
 export type GameWin = { title: string; exe: string; pseudo: string; breed?: string; id: number };
@@ -119,7 +133,7 @@ export async function focusWindow(id: number) {
 }
 
 export function cycleProfile(dir: 1 | -1) {
-  const list = progressStore.profiles();
+  const list = [...progressStore.profiles()].sort(byInitiative);
   if (list.length < 2) return;
   const i = list.findIndex((p) => p.id === progressStore.profile().id);
   void switchTo(list[(i + dir + list.length) % list.length].id);
@@ -148,7 +162,7 @@ export async function applyHotkeys() {
   try {
     const { invoke } = await import("@tauri-apps/api/core");
     await ensureListener();
-    const persos = progressStore.profiles().map((p) => ({ pid: p.id, window: windowNameOf(p.id), combo: settings.hotkeys[p.id] ?? "" }));
+    const persos = [...progressStore.profiles()].sort(byInitiative).map((p) => ({ pid: p.id, window: windowNameOf(p.id), combo: settings.hotkeys[p.id] ?? "" }));
     const failed = await invoke<string[]>("set_hotkeys", {
       config: { persos, next: settings.next ?? "", prev: settings.prev ?? "", wheel: settings.wheel ?? "", focus: settings.focusGame, follow: settings.follow },
       current: progressStore.profile().id,
@@ -208,9 +222,11 @@ export function comboFromEvent(e: KeyboardEvent | React.KeyboardEvent): string |
 
 /** Bouton de souris pressé → raccourci (molette, boutons latéraux). Le clic gauche et droit restent libres. */
 export function comboFromMouse(e: MouseEvent | React.MouseEvent): string | null {
-  const btn = e.button === 1 ? "MouseMiddle" : e.button === 3 ? "Mouse4" : e.button === 4 ? "Mouse5" : null;
-  if (!btn) return null;
   const mods = [e.ctrlKey && "Control", e.altKey && "Alt", e.shiftKey && "Shift"].filter(Boolean) as string[];
+  // Clic gauche / droit : seulement avec Ctrl, Alt ou Maj (sinon plus aucun clic normal ne passerait).
+  const btn = e.button === 1 ? "MouseMiddle" : e.button === 3 ? "Mouse4" : e.button === 4 ? "Mouse5"
+    : e.button === 0 && mods.length ? "MouseLeft" : e.button === 2 && mods.length ? "MouseRight" : null;
+  if (!btn) return null;
   return [...mods, btn].join("+");
 }
 
@@ -219,7 +235,8 @@ export function prettyCombo(c?: string) {
   return c
     .split("+")
     .map((k) => k.replace(/^Control$/, "Ctrl").replace(/^Shift$/, "Maj").replace(/^Digit/, "").replace(/^Key/, "").replace(/^Numpad/, "Pavé ")
-      .replace(/^MouseMiddle$/, "Clic molette").replace(/^Mouse4$/, "Souris 4").replace(/^Mouse5$/, "Souris 5"))
+      .replace(/^MouseMiddle$/, "Clic molette").replace(/^Mouse4$/, "Souris 4").replace(/^Mouse5$/, "Souris 5")
+      .replace(/^MouseLeft$/, "Clic gauche").replace(/^MouseRight$/, "Clic droit"))
     .join(" + ");
 }
 

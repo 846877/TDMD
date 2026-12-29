@@ -4,7 +4,7 @@ import { TargetIcon } from "../components/TargetIcon";
 import type { AllData } from "../lib/guides";
 import { progressStore } from "../lib/progress";
 import { BreedPicker } from "../components/BreedPicker";
-import { MiniProfiles, TeamChips } from "../components/MultiBits";
+import { MiniProfiles } from "../components/MultiBits";
 import { copyTravel, openGuide, useGuide } from "../lib/useGuide";
 
 /**
@@ -26,7 +26,7 @@ export function MiniView({
 }) {
   const profile = useSyncExternalStore(progressStore.subscribe, () => progressStore.profile());
   const id = guideId && profile.active.some((a) => a.id === guideId) ? guideId : (profile.active[0]?.id ?? null);
-  const { active, route, step, validate, back, q, qDone, qTotal, pct, canUndo, teamStatus } = useGuide(data, id);
+  const { active, route, step, validate, back, q, qDone, qTotal, pct, canUndo } = useGuide(data, id);
   const [copied, setCopied] = useState(false);
 
   // Passer d'un guide en cours à l'autre.
@@ -82,7 +82,6 @@ export function MiniView({
               </>
             ) : <span>Objectif de succès</span>}
           </div>
-          <TeamChips status={teamStatus} compact />
           <ol className="mini-steps">
             {(step.lines ?? [step.text]).map((l, i) => <li key={i}>{l}</li>)}
           </ol>
