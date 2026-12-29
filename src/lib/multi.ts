@@ -7,8 +7,8 @@ import { BREEDS } from "./route";
 export type MultiSettings = {
   /** Raccourci par perso (id du profil → « Alt+Digit1 »). */
   hotkeys: Record<string, string>;
-  /** Initiative de chaque perso : ordre de « suivant / précédent » (plus haute d'abord). */
-  initiative?: Record<string, number>;
+  /** Ordre d'initiative (ids des persos, le premier joue en premier) : ordre de « suivant / précédent ». */
+  order?: string[];
   /** Raccourcis « perso suivant » / « perso précédent ». */
   next?: string;
   prev?: string;
@@ -64,15 +64,21 @@ export const windowNameOf = (pid: string) => {
   return w || progressStore.profiles().find((p) => p.id === pid)?.name || "";
 };
 
-/** Tri par initiative (plus haute d'abord) ; sans initiative, l'ordre de création est gardé, après. */
+/** Tri dans l'ordre d'initiative choisi ; les persos pas encore placés suivent, dans l'ordre de création. */
 export const byInitiative = (a: { id: string }, b: { id: string }) => {
-  const ini = settings.initiative ?? {};
-  const x = ini[a.id], y = ini[b.id];
-  if (x == null && y == null) return 0;
-  if (x == null) return 1;
-  if (y == null) return -1;
-  return y - x;
+  const o = settings.order ?? [];
+  const x = o.indexOf(a.id), y = o.indexOf(b.id);
+  return (x < 0 ? 1e9 : x) - (y < 0 ? 1e9 : y);
 };
+
+/** Monte (-1) ou descend (+1) un perso dans l'ordre d'initiative. */
+export function moveInOrder(pid: string, dir: -1 | 1) {
+  const list = [...progressStore.profiles()].sort(byInitiative).map((p) => p.id);
+  const i = list.indexOf(pid), j = i + dir;
+  if (i < 0 || j < 0 || j >= list.length) return;
+  [list[i], list[j]] = [list[j], list[i]];
+  multiStore.set({ order: list });
+}
 
 export type GameWin = { title: string; exe: string; pseudo: string; breed?: string; id: number };
 

@@ -158,8 +158,10 @@ export const progressStore = {
       }
     } else {
       for (const p of Object.values(store.profiles)) profiles[p.id] = p;
+      const byName = (n: string) => Object.values(profiles).find((p) => p.name.trim().toLowerCase() === String(n ?? "").trim().toLowerCase());
       for (const r of Object.values(snap.profiles)) {
-        const local = profiles[r.id];
+        // Même perso créé séparément sur chaque PC (identifiants différents) : on le reconnaît à son nom.
+        const local = profiles[r.id] ?? (snap.profiles[byName(r.name)?.id ?? ""] ? undefined : byName(r.name));
         if (!local) { profiles[r.id] = fromSnap(r); continue; }
         const progress = { ...local.progress };
         for (const [k, v] of Object.entries(r.progress ?? {})) {
@@ -167,7 +169,7 @@ export const progressStore = {
           if (!l || (v.done && !l.done) || (v.done === l.done && v.step > l.step)) progress[k] = v;
         }
         const active = [...local.active, ...(r.active ?? []).filter((a) => !local.active.some((x) => x.id === a.id)).map((a) => ({ ...a, undo: [] }))];
-        profiles[r.id] = { ...local, progress, active, rev: (local.rev ?? 0) + 1 };
+        profiles[local.id] = { ...local, progress, active, rev: (local.rev ?? 0) + 1 };
       }
       // Le perso vide créé au premier lancement sur ce PC n'a plus de raison d'être.
       for (const p of Object.values(profiles)) {

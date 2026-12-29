@@ -4,7 +4,7 @@ import { DofusImage } from "../components/TargetIcon";
 import type { AllData } from "../lib/guides";
 import { breedIdFromName } from "../lib/multi";
 import { BreedIcon } from "../components/MultiBits";
-import { byInitiative } from "../lib/multi";
+import { byInitiative, moveInOrder } from "../lib/multi";
 import { applyHotkeys, comboFromEvent, comboFromMouse, focusWindow, pauseHotkeys, hotkeyErrors, listGameWindows, multiStore, prettyCombo, switchTo, windowNameOf, type GameWin } from "../lib/multi";
 import { progressStore, readerOf } from "../lib/progress";
 import { collect, targetProgress, type RouteTarget } from "../lib/route";
@@ -150,24 +150,21 @@ export function MultiView({ data, onBack, overview }: { data: AllData; onBack: (
 
       <h3 className="section">Ordre d'initiative <span>suivant / précédent</span></h3>
       <p className="hint">
-        Entre l'initiative de chaque perso : « Perso suivant » passe du plus haut au plus bas, comme l'ordre de jeu en combat.
+        Range tes persos avec les flèches, du premier au dernier à jouer en combat : « Perso suivant » suit cet ordre.
         Les persos dont la fenêtre n'est pas connectée sont sautés.
       </p>
       <div className="list">
-        {[...profiles].sort(byInitiative).map((p, i) => (
-          <div key={p.id} className="hk-row ini-row">
-            <span className="ini-rank">{i + 1}</span>
-            <strong className="hk-name"><BreedIcon pid={p.id} size={16} /> {p.name}</strong>
-            <input className="ini-input" type="number" min={0} max={99999} inputMode="numeric" placeholder="init."
-              value={multi.initiative?.[p.id] ?? ""}
-              onChange={(e) => {
-                const initiative = { ...(multi.initiative ?? {}) };
-                const v = parseInt(e.target.value, 10);
-                if (Number.isFinite(v) && v >= 0) initiative[p.id] = v; else delete initiative[p.id];
-                multiStore.set({ initiative });
-              }} />
-          </div>
-        ))}
+        {(() => {
+          const sorted = [...profiles].sort(byInitiative);
+          return sorted.map((p, i) => (
+            <div key={p.id} className="hk-row ini-row">
+              <span className="ini-rank">{i + 1}</span>
+              <strong className="hk-name"><BreedIcon pid={p.id} size={16} /> {p.name}</strong>
+              <button className="ini-btn" disabled={i === 0} onClick={() => moveInOrder(p.id, -1)} aria-label={`Monter ${p.name}`} title="Monter">▲</button>
+              <button className="ini-btn" disabled={i === sorted.length - 1} onClick={() => moveInOrder(p.id, 1)} aria-label={`Descendre ${p.name}`} title="Descendre">▼</button>
+            </div>
+          ));
+        })()}
       </div>
 
       <h3 className="section">Raccourcis clavier <span>{isTauri() ? "partout, même en jeu" : "dans l'appli installée"}</span></h3>

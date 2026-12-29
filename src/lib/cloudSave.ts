@@ -60,16 +60,17 @@ async function pull() {
     try {
       // Premier lien de ce PC avec le compte, ou changements des deux côtés : on fusionne (rien n'est perdu).
       // Sinon l'autre PC a simplement avancé : on reprend sa sauvegarde.
-      progressStore.applySnapshot(data.data as Snapshot, !linked || dirty ? "merge" : "replace");
+      // Toujours une fusion : un remplacement changerait les identifiants des persos de ce PC
+      // (et leurs raccourcis multi-compte).
+      progressStore.applySnapshot(data.data as Snapshot, "merge");
     } catch (e) {
       applying = false;
       return set({ status: "error", error: String(e) });
     }
     applying = false;
     localStorage.setItem(linkedKey(), data.updated_at);
-    if (!linked || dirty) return push();
-    localStorage.removeItem(DIRTY);
-    return set({ status: "ok", lastAt: data.updated_at, error: null });
+    // On renvoie le résultat de la fusion pour que l'autre PC reçoive aussi ce que ce PC avait.
+    return push();
   }
   if (dirty) return push();
   set({ status: "ok", lastAt: linked, error: null });

@@ -682,3 +682,6 @@ html.is-wheel body::before, html.is-wheel body::after { display: none !important
 .ini-row .ini-rank { flex: none; width: 20px; height: 20px; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--gold); color: var(--gold); font-family: var(--mono); font-size: 10.5px; }
 .ini-row .ini-input { flex: none; width: 92px; padding: 4px 8px; border-radius: 6px; border: 1px solid var(--line); background: #050807; color: var(--gold); font-family: var(--mono); font-size: 12px; text-align: right; }
 .ini-row .ini-input:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 6px #39ff8844; }
+.ini-row .ini-btn { flex: none; width: 30px; height: 26px; padding: 0; border-radius: 6px; border: 1px solid var(--line); background: #050807; color: var(--gold); font-size: 11px; cursor: pointer; }
+.ini-row .ini-btn:hover:not(:disabled) { border-color: var(--gold); box-shadow: 0 0 6px #39ff8844; }
+.ini-row .ini-btn:disabled { opacity: .25; cursor: default; }
