@@ -188,8 +188,12 @@ async function ensureListener() {
   void listGameWindows();
   setInterval(() => { if (progressStore.profiles().length > 1) void listGameWindows(); }, 30000);
   const { listen } = await import("@tauri-apps/api/event");
+  let last = progressStore.profile().id;
   await listen<{ pid: string; ok: boolean; found?: boolean; focused: boolean; follow?: boolean }>("tdmd-hotkey", (e) => {
     const { pid, ok, found, focused, follow } = e.payload;
+    // Le changement vient de l'appli (Rust connaît déjà le perso) : on ne le lui renvoie pas.
+    // Sinon, en appuyant vite, l'ancien perso revenait écraser le nouveau et il fallait réappuyer plusieurs fois.
+    last = pid;
     progressStore.switchProfile(pid);
     if (follow) return; // changement de fenêtre à la main : on suit sans message
     const name = progressStore.profiles().find((p) => p.id === pid)?.name ?? "";
@@ -202,7 +206,6 @@ async function ensureListener() {
     );
   });
   // Le perso affiché change aussi au clic : l'appli doit le savoir pour « suivant / précédent ».
-  let last = progressStore.profile().id;
   let count = progressStore.profiles().length;
   progressStore.subscribe(() => {
     const n = progressStore.profiles().length;
