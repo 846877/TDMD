@@ -39,6 +39,9 @@ struct Fired {
     focused: bool,
     /// Vrai quand c'est le suivi de la fenêtre active (pas de message à afficher).
     follow: bool,
+    /// Suivant / précédent : persos sautés (fenêtre pas connectée) et rang dans l'ordre d'initiative.
+    skipped: Vec<String>,
+    rank: Option<(usize, usize)>,
 }
 
 #[derive(Clone)]
@@ -71,13 +74,17 @@ fn config() -> Option<Config> {
 }
 
 fn fire(app: &AppHandle, pid: &str) {
+    fire_with(app, pid, Vec::new(), None)
+}
+
+fn fire_with(app: &AppHandle, pid: &str, skipped: Vec<String>, rank: Option<(usize, usize)>) {
     let Some(cfg) = config() else { return };
     let Some(p) = cfg.persos.iter().find(|p| p.pid == pid) else { return };
     let focused = cfg.focus && !p.window.trim().is_empty();
     let ok = if focused { crate::winfocus::focus_game_window(&p.window) } else { true };
     let found = ok || !focused || crate::winfocus::game_window_exists(&p.window);
     *CURRENT.lock().unwrap() = pid.to_string();
-    let _ = app.emit("tdmd-hotkey", Fired { pid: pid.to_string(), ok, found, focused, follow: false });
+    let _ = app.emit("tdmd-hotkey", Fired { pid: pid.to_string(), ok, found, focused, follow: false, skipped, rank });
 }
 
 fn cycle(app: &AppHandle, dir: i32) {
@@ -86,9 +93,13 @@ fn cycle(app: &AppHandle, dir: i32) {
         return;
     }
     // L'ordre reçu est déjà celui de l'initiative (plus haute d'abord).
-    let cur = CURRENT.lock().unwrap().clone();
     let n = cfg.persos.len() as i32;
-    let i = cfg.persos.iter().position(|p| p.pid == cur).map(|i| i as i32).unwrap_or(-1);
+    // Point de départ : le perso de la fenêtre Dofus actuellement devant (c'est là que le joueur est vraiment).
+    // Sinon, le dernier perso choisi dans TDMD.
+    let fg = crate::winfocus::foreground_game().map(|w| w.pseudo.to_lowercase()).filter(|p| !p.is_empty());
+    let from_fg = fg.and_then(|f| cfg.persos.iter().position(|p| p.window.trim().to_lowercase() == f));
+    let cur = CURRENT.lock().unwrap().clone();
+    let i = from_fg.or_else(|| cfg.persos.iter().position(|p| p.pid == cur)).map(|i| i as i32).unwrap_or(-1);
     // Avec la mise au premier plan : on saute les persos dont la fenêtre n'est pas ouverte et connectée.
     let connected: Option<Vec<String>> = if cfg.focus {
         let v = crate::winfocus::connected_pseudos();
@@ -100,14 +111,16 @@ fn cycle(app: &AppHandle, dir: i32) {
         Some(v) => { let w = p.window.trim().to_lowercase(); !w.is_empty() && v.contains(&w) }
         None => true,
     };
+    let mut skipped = Vec::new();
     for k in 1..=n {
         let j = (((i + dir * k) % n) + n) % n;
         let p = &cfg.persos[j as usize];
         if ok(p) {
             let pid = p.pid.clone();
-            fire(app, &pid);
+            fire_with(app, &pid, skipped, Some((j as usize + 1, n as usize)));
             return;
         }
+        skipped.push(p.pid.clone());
     }
 }
 
@@ -347,7 +360,7 @@ mod follow {
                 *cur = p.pid.clone();
                 drop(cur);
                 if let Some(app) = APP.get() {
-                    let _ = app.emit("tdmd-hotkey", Fired { pid: p.pid.clone(), ok: true, found: true, focused: false, follow: true });
+                    let _ = app.emit("tdmd-hotkey", Fired { pid: p.pid.clone(), ok: true, found: true, focused: false, follow: true, skipped: Vec::new(), rank: None });
                 }
             }
         });

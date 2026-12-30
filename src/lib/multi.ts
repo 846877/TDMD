@@ -199,19 +199,22 @@ async function ensureListener() {
   setInterval(() => { if (progressStore.profiles().length > 1) void listGameWindows(); }, 30000);
   const { listen } = await import("@tauri-apps/api/event");
   let last = progressStore.profile().id;
-  await listen<{ pid: string; ok: boolean; found?: boolean; focused: boolean; follow?: boolean }>("tdmd-hotkey", (e) => {
-    const { pid, ok, found, focused, follow } = e.payload;
+  await listen<{ pid: string; ok: boolean; found?: boolean; focused: boolean; follow?: boolean; skipped?: string[]; rank?: [number, number] | null }>("tdmd-hotkey", (e) => {
+    const { pid, ok, found, focused, follow, skipped, rank } = e.payload;
     // Le changement vient de l'appli (Rust connaît déjà le perso) : on ne le lui renvoie pas.
     // Sinon, en appuyant vite, l'ancien perso revenait écraser le nouveau et il fallait réappuyer plusieurs fois.
     last = pid;
     progressStore.switchProfile(pid);
     if (follow) return; // changement de fenêtre à la main : on suit sans message
-    const name = progressStore.profiles().find((p) => p.id === pid)?.name ?? "";
+    const nameOf = (id: string) => progressStore.profiles().find((p) => p.id === id)?.name ?? "?";
+    const name = nameOf(pid);
+    const pos = rank ? `${rank[0]}/${rank[1]} ` : "";
+    const skip = skipped?.length ? ` (sautés, fenêtre pas connectée : ${skipped.map(nameOf).join(", ")})` : "";
     notify(
-      !focused ? `Perso affiché : ${name}`
-        : ok ? `${name} : fenêtre Dofus au premier plan`
+      (!focused ? `Perso affiché : ${pos}${name}`
+        : ok ? `${pos}${name} : fenêtre Dofus au premier plan`
         : found ? `${name} : Windows a refusé de passer la fenêtre devant (clique une fois dans le jeu puis réessaie)`
-        : `${name} : fenêtre « ${windowNameOf(pid)} » introuvable`,
+        : `${name} : fenêtre « ${windowNameOf(pid)} » introuvable`) + skip,
       ok,
     );
   });
