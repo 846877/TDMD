@@ -51,6 +51,7 @@ export function QuestDetail({
 
   // Numéro d'action de chaque objectif (0 = démarrer la quête), pour savoir ce qui est déjà fait.
   let n = 0;
+  let hk = 1;
 
   return (
     <div className="tab detail-page">
@@ -96,6 +97,7 @@ export function QuestDetail({
       )}
 
       <h3 className="section">Déroulé</h3>
+      {/* hk : numéro de l'astuce de chaque objectif (0 = démarrer la quête, puis un par objectif). */}
       <ol className="timeline">
         <li className={doneActions > n++ ? "done" : ""}>
           <div className="tl-title">Démarrer la quête</div>
@@ -111,10 +113,12 @@ export function QuestDetail({
             {s.description && <p className="tl-desc">{s.description}</p>}
             {s.objectives.map((o, j) => {
               const done = doneActions > n++;
+              const hint = q.hints && !q.hints._one ? q.hints[String(hk++)] : undefined;
               return (
                 <div key={j} className={`tl-obj ${done ? "done" : ""}`}>
                   <span>{done && <IconCheck size={11} />} {o.text}</span>
                   <Travel pos={o.pos} k={`${i}-${j}`} />
+                  {hint && <small className="tl-hint">{hint}</small>}
                 </div>
               );
             })}

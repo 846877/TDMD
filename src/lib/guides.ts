@@ -1,6 +1,6 @@
 import { progressStore } from "./progress";
 import { actionsOf, needsOf, targetKey, type GameData, type GuidePrereq, type GuideStepRef, type OfficialGuide, type RouteTarget } from "./route";
-import type { Achievement, AchievementCategory, Dofus, Quest, QuestCategory, Zaap } from "./types";
+import type { Achievement, AchievementCategory, Dofus, Position, Quest, QuestCategory, Zaap } from "./types";
 
 export type AllData = GameData & {
   questList: Quest[];
@@ -13,6 +13,95 @@ export type AllData = GameData & {
 // Les données sont chargées à la demande pour que la fenêtre s'ouvre instantanément.
 let cache: Promise<AllData> | null = null;
 
+const COORD = /\[\s*(-?\d{1,3})\s*,\s*(-?\d{1,3})\s*\]/;
+/** Première position « [x,y] » d'un texte. */
+export function coordIn(text?: string): Position | undefined {
+  const m = text ? COORD.exec(text) : null;
+  return m ? { x: Number(m[1]), y: Number(m[2]) } : undefined;
+}
+
+/** Positions ajoutées par nous (astuces, positions.json) : elles n'ont pas le monde de la carte. */
+const guessed = new WeakSet<Position>();
+
+/**
+ * Une case ajoutée dans une quête qui se passe dans un autre monde (Xélorium, dimension…) prend le monde
+ * de la position du jeu la plus proche dans la quête, pour ne pas proposer un /travel vers Amakna.
+ */
+function inheritWorld(q: Quest) {
+  const list: Position[] = [];
+  if (q.start?.pos) list.push(q.start.pos);
+  for (const s of q.steps) for (const o of s.objectives) if (o.pos) list.push(o.pos);
+  list.forEach((p, i) => {
+    if (!guessed.has(p) || p.w) return;
+    let ref: Position | undefined;
+    for (let j = i - 1; j >= 0 && !ref; j--) if (!guessed.has(list[j])) ref = list[j];
+    for (let j = i + 1; j < list.length && !ref; j++) if (!guessed.has(list[j])) ref = list[j];
+    if (ref?.w) { p.w = ref.w; p.zone ??= ref.zone; }
+  });
+}
+
+function fillPosFromHints(q: Quest) {
+  const h = q.hints;
+  if (!h || h._one) return;
+  if (!q.start?.pos) {
+    const p = coordIn(h["0"]);
+    if (p) q.start = { ...(q.start ?? {}), pos: guessed.add(p) && p };
+  }
+  let k = 1; // même numérotation que les actions du guide : 0 = démarrer, puis chaque objectif
+  for (const s of q.steps) {
+    for (const o of s.objectives) {
+      if (!o.pos) {
+        const p = coordIn(h[String(k)]);
+        if (p) guessed.add((o.pos = p));
+      }
+      k++;
+    }
+  }
+}
+
+/** [x, y, zone ou précision, monde à part (pas de /travel)] */
+type ManualPos = [number, number, string?, number?];
+/** Positions relevées à la main (src/data/positions.json) pour les derniers objectifs sans case. */
+function fillPosManual(quests: Quest[], manual: Record<string, Record<string, ManualPos>>) {
+  for (const q of quests) {
+    const m = manual[q.id];
+    if (!m) continue;
+    let k = 1;
+    for (const s of q.steps)
+      for (const o of s.objectives) {
+        const v = m[String(k++)];
+        if (v && !o.pos) guessed.add((o.pos = { x: v[0], y: v[1], ...(v[2] ? { zone: v[2] } : {}), ...(v[3] ? { w: v[3] } : {}) }));
+      }
+  }
+}
+
+const NPC_RE = /^(?:Aller voir|Retourner voir|Reparler à|Parler à|Ramener à|Montrer [^à]+ à|Interroger|Questionner)\s+(.+?)(?:\s*:.*|\s+\(\d+e fois\))?$/;
+/**
+ * « Aller voir X » sans position : si X a une position connue ailleurs (autre objectif ou donneur de quête),
+ * on la reprend. Les PNJ bougent rarement d'une quête à l'autre.
+ */
+function fillPosFromNpcs(quests: Quest[]) {
+  const where = new Map<string, Position>();
+  const add = (name: string | undefined, pos: Position | undefined) => {
+    const k = name?.trim().toLowerCase();
+    if (k && pos && !where.has(k)) where.set(k, pos);
+  };
+  for (const q of quests) {
+    add(q.start?.npc, q.start?.pos);
+    for (const s of q.steps) for (const o of s.objectives) if (o.pos) add(NPC_RE.exec(o.text)?.[1], o.pos);
+  }
+  for (const q of quests) {
+    for (const s of q.steps) {
+      for (const o of s.objectives) {
+        if (o.pos) continue;
+        const name = NPC_RE.exec(o.text)?.[1]?.trim().toLowerCase();
+        const p = name ? where.get(name) ?? where.get(name.replace(/^(le|la|les|l')\s*/, "")) : undefined;
+        if (p) o.pos = p;
+      }
+    }
+  }
+}
+
 export function loadData(): Promise<AllData> {
   cache ??= Promise.all([
     import("../data/quests.json"),
@@ -24,10 +113,17 @@ export function loadData(): Promise<AllData> {
     import("../data/dofus-guides.json"),
     import("../data/hints.json"),
     import("../data/subquests.json"),
-  ]).then(([q, qc, a, ac, d, z, g, h, sq]) => {
+    import("../data/positions.json"),
+  ]).then(([q, qc, a, ac, d, z, g, h, sq, pz]) => {
     const questList = (q.default as Quest[]).sort((x, y) => x.level - y.level || x.name.localeCompare(y.name));
     const hints = h.default as unknown as Record<string, Record<string, string>>;
     for (const x of questList) if (hints[x.id]) x.hints = hints[x.id];
+    // Objectifs sans position dans les données du jeu (ex. « Examiner la stèle… ») : on prend la position
+    // écrite dans l'astuce de cet objectif, pour avoir la case /travel et un parcours bien ordonné.
+    for (const x of questList) fillPosFromHints(x);
+    fillPosFromNpcs(questList);
+    fillPosManual(questList, pz.default as unknown as Record<string, Record<string, ManualPos>>);
+    for (const x of questList) inheritWorld(x);
     // Valeurs : un id, ou "id:n" pour ne faire que les n premières actions de la sous-quête à cet objectif.
     const subs = sq.default as unknown as Record<string, Record<string, (number | string)[]>>;
     for (const x of questList) {

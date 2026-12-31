@@ -685,3 +685,4 @@ html.is-wheel body::before, html.is-wheel body::after { display: none !important
 .ini-row .ini-btn { flex: none; width: 30px; height: 26px; padding: 0; border-radius: 6px; border: 1px solid var(--line); background: #050807; color: var(--gold); font-size: 11px; cursor: pointer; }
 .ini-row .ini-btn:hover:not(:disabled) { border-color: var(--gold); box-shadow: 0 0 6px #39ff8844; }
 .ini-row .ini-btn:disabled { opacity: .25; cursor: default; }
+.tl-obj { flex-wrap: wrap; } .tl-hint { flex-basis: 100%; color: var(--muted); font-size: 11px; line-height: 1.35; padding-left: 14px; }
