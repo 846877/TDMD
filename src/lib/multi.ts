@@ -233,9 +233,37 @@ async function ensureListener() {
   });
 }
 
+/**
+ * Lettres : Windows reconnaît un raccourci par la lettre écrite sur la touche, pas par son emplacement.
+ * Sur un clavier AZERTY, la touche A est à l'emplacement du Q d'un QWERTY (e.code = « KeyQ ») : on enregistre
+ * donc la lettre tapée, sinon Alt+A attendait en réalité Alt+Q (et Alt+Z attendait Alt+W).
+ */
+type LayoutMap = { get(code: string): string | undefined };
+let layout: LayoutMap | null = null;
+const letterOf = (code: string, typed?: string) => {
+  if (!/^Key[A-Z]$/.test(code)) return code;
+  for (const c of [typed, layout?.get(code)]) if (c && /^[a-z]$/i.test(c)) return `Key${c.toUpperCase()}`;
+  return code;
+};
+// Raccourcis déjà enregistrés avec l'ancienne méthode : on les convertit une fois, selon le clavier de ce PC.
+void (async () => {
+  try {
+    const kb = (navigator as unknown as { keyboard?: { getLayoutMap(): Promise<LayoutMap> } }).keyboard;
+    layout = kb ? await kb.getLayoutMap() : null;
+  } catch {
+    layout = null;
+  }
+  if (!layout || localStorage.getItem(KEY + ":letters") === "1") return;
+  const fix = (c?: string) => c && c.split("+").map((t) => letterOf(t)).join("+");
+  const hotkeys: Record<string, string> = {};
+  for (const [k, v] of Object.entries(settings.hotkeys)) hotkeys[k] = fix(v) ?? v;
+  localStorage.setItem(KEY + ":letters", "1");
+  multiStore.set({ hotkeys, next: fix(settings.next), prev: fix(settings.prev), wheel: fix(settings.wheel) });
+})();
+
 /** Touche pressée → raccourci au format du plugin (« Alt+Digit1 »). Renvoie null pour une touche seule non autorisée. */
 export function comboFromEvent(e: KeyboardEvent | React.KeyboardEvent): string | null {
-  const code = e.code;
+  const code = letterOf(e.code, e.key);
   if (!code || /^(Shift|Control|Alt|Meta|OS)(Left|Right)?$/.test(code)) return null;
   const mods = [e.ctrlKey && "Control", e.altKey && "Alt", e.shiftKey && "Shift", e.metaKey && "Super"].filter(Boolean) as string[];
   // N'importe quelle touche, seule ou avec Ctrl / Alt / Maj.
